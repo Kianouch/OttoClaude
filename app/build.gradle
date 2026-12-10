@@ -3,6 +3,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'net.kianouch.claudebox'
     compileSdk 37
+    compileSdkMinor 2
 
     defaultConfig {
         applicationId 'net.kianouch.claudebox'
