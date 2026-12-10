@@ -1,5 +1,8 @@
 # Versions
 
+## 0.13
+- **Journal de diagnostic** (Raccourcis > Audio) : connexions de claude.ai (dont le WebSocket du mode vocal et de la dictée, code de réponse, blocage Cloudflare), erreurs de la page, micro accordé ou refusé. Aucun contenu de conversation n'est lu.
+
 ## 0.12
 - Le mode conduite **ne lit plus les réponses tout seul** : la lecture à voix haute n'a lieu que si le bouton 🔊 est activé.
 - Micro : retour au mode « voix d'appel » par défaut (c'est l'entrée qui capte le mieux sur la box d'après le test) ; le mode « brut » reste disponible dans Audio, en expérimental.

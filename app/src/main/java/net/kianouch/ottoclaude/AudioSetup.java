@@ -115,7 +115,8 @@ final class AudioSetup {
                 "Mode micro : " + (rawMic() ? "brut (expérimental)" : "voix d'appel (recommandé)") + "  → changer",
                 "Périphérique en mode « voix d'appel » : " + current,
                 "🎤 Tester le micro (parle pendant ~15 s)",
-                "📋 Voir les périphériques audio de la box"
+                "📋 Voir les périphériques audio de la box",
+                "🩺 Journal de diagnostic (mode vocal, connexions)"
         };
         new AlertDialog.Builder(activity)
                 .setTitle("Audio")
@@ -124,7 +125,8 @@ final class AudioSetup {
                         case 0: toggleMicMode(); break;
                         case 1: chooseCommDevice(); break;
                         case 2: runMicTest(); break;
-                        default: showDevices(); break;
+                        case 3: showDevices(); break;
+                        default: showDiag(); break;
                     }
                 })
                 .setNegativeButton("Fermer", null)
@@ -160,6 +162,15 @@ final class AudioSetup {
                                 Toast.LENGTH_LONG).show();
                     }
                 })
+                .show();
+    }
+
+    private void showDiag() {
+        new AlertDialog.Builder(activity)
+                .setTitle("Journal de diagnostic")
+                .setMessage(DiagLog.dump())
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Vider", (d, w) -> DiagLog.clear())
                 .show();
     }
 

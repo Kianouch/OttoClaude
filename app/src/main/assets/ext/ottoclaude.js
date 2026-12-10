@@ -140,6 +140,16 @@
     }
   });
 
+  // --- 4. Erreurs de la page, pour le journal de diagnostic ---
+  window.addEventListener("error", (e) => {
+    port.postMessage({ type: "diag", text: "Erreur page : " + (e.message || "?") });
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    let r = "?";
+    try { r = String(e.reason && (e.reason.message || e.reason)); } catch (x) { /* ignore */ }
+    port.postMessage({ type: "diag", text: "Promesse rejetée : " + r.slice(0, 200) });
+  });
+
   checkUrl();
   setInterval(checkUrl, 2000);
 })();

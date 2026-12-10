@@ -172,6 +172,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                 .ensureBuiltIn(EXT_URL, EXT_ID)
                 .accept(ext -> {
                     session.getWebExtensionController().setMessageDelegate(ext, new Bridge(), NATIVE_APP);
+                    ext.setMessageDelegate(new DiagBridge(), NATIVE_APP + "_diag");
                     loadPending();
                 }, e -> loadPending());
 
@@ -405,6 +406,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             toast("Claude n'est pas encore chargé");
             return;
         }
+        DiagLog.add("Bouton mode vocal : " + (voiceActive ? "arrêt" : "démarrage"));
         speaker.stop();
         try {
             port.postMessage(new JSONObject().put("type", "voice"));
@@ -600,6 +602,19 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         }
     }
 
+    /** Messages du script d'arrière-plan (diagnostic réseau). */
+    private static class DiagBridge implements WebExtension.MessageDelegate {
+        @Override
+        public void onConnect(WebExtension.Port p) {
+            p.setDelegate(new WebExtension.PortDelegate() {
+                @Override
+                public void onPortMessage(Object message, WebExtension.Port from) {
+                    if (message instanceof JSONObject) DiagLog.add(((JSONObject) message).optString("text"));
+                }
+            });
+        }
+    }
+
     private void handleBridgeMessage(JSONObject msg) {
         String type = msg.optString("type");
         switch (type) {
@@ -612,6 +627,9 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                 }
                 break;
             }
+            case "diag":
+                DiagLog.add(msg.optString("text"));
+                break;
             case "mic":
                 if (msg.has("error")) toast("Micro brut indisponible : " + msg.optString("error"));
                 break;
@@ -759,6 +777,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             // Micro seulement, et seulement pour claude.ai en HTTPS. Jamais la caméra.
             if (!isClaudeOrigin(uri) || audio == null || audio.length == 0
                     || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                DiagLog.add("Micro refusé à la page (" + Uri.parse(uri).getHost() + ", sources : "
+                        + (audio == null ? 0 : audio.length) + ")");
                 callback.reject();
                 return;
             }
@@ -770,6 +790,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                 }
             }
             callback.grant((MediaSource) null, mic);
+            DiagLog.add("Micro accordé à claude.ai : " + mic.name);
         }
     }
 

@@ -1,11 +1,36 @@
 {
   "manifest_version": 2,
   "name": "OttoClaude",
-  "version": "0.11",
+  "version": "0.13",
   "description": "Pont entre claude.ai et l'appli OttoClaude (URL courante, réponse courte, bouton mode vocal).",
-  "browser_specific_settings": { "gecko": { "id": "ottoclaude@kianouch.net" } },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ottoclaude@kianouch.net"
+    }
+  },
   "content_scripts": [
-    { "matches": ["https://claude.ai/*"], "js": ["ottoclaude.js"], "run_at": "document_start" }
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "ottoclaude.js"
+      ],
+      "run_at": "document_start"
+    }
   ],
-  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"]
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "webRequest",
+    "*://claude.ai/*",
+    "*://*.claude.ai/*",
+    "*://*.anthropic.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "bg.js"
+    ]
+  }
 }
