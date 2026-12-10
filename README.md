@@ -7,7 +7,13 @@ Seul claude.ai s'ouvre dans l'appli, et uniquement en HTTPS.
 - Compilation automatique par GitHub Actions à chaque envoi : onglet Actions, puis l'artefact « Claude-box-apk ».
 - Connexion : utiliser « Continuer avec l'e-mail » (Google bloque souvent la connexion Google dans les navigateurs intégrés aux applis).
 - Les liens hors claude.ai s'ouvrent dans Firefox, ou à défaut dans le navigateur par défaut.
-- La clé de signature est dans `keystore/` (dépôt privé uniquement) pour que les mises à jour s'installent par-dessus.
+- La clé de signature n'est pas dans le dépôt : elle est fournie par les Secrets GitHub (voir ci-dessous).
+
+## Clé de signature
+
+La compilation lit quatre Secrets du dépôt (Settings > Secrets and variables > Actions) :
+`KEYSTORE_BASE64` (le fichier .jks encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+Sans eux, la compilation s'arrête avec « Secret KEYSTORE_BASE64 manquant ».
 
 ## Fonctions (0.4)
 - Hors réseau : page « tunnel » avec nouvel essai toutes les 5 s.
