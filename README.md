@@ -18,7 +18,7 @@ D'où cette appli : elle embarque son propre moteur à jour (GeckoView, celui de
 ## En bref
 
 - **Seul claude.ai** s'ouvre dans l'appli, en HTTPS uniquement ; les autres liens partent dans Firefox (sinon le navigateur par défaut).
-- **Micro** accordé à claude.ai seulement, caméra jamais.
+- **Micro** accordé à claude.ai
 - **Connexion** : « Continuer avec l'e-mail » (Google bloque souvent sa connexion dans les navigateurs intégrés aux applis).
 - **Mises à jour** : proposées dans l'appli depuis les [releases](https://github.com/Kianouch/OttoClaude/releases) ; appui long sur le bouton rond pour vérifier.
 - **Compilation** automatique par GitHub Actions à chaque envoi sur `main`.
