@@ -1,4 +1,4 @@
-package net.kianouch.claudebox;
+package net.kianouch.ottoclaude;
 
 import android.Manifest;
 import android.app.Activity;
@@ -53,10 +53,10 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final String HOME_URL = "https://claude.ai/new";
-    private static final String NATIVE_APP = "claudebox";
-    private static final String EXT_ID = "claudebox@kianouch.net";
+    private static final String NATIVE_APP = "ottoclaude";
+    private static final String EXT_ID = "ottoclaude@kianouch.net";
     private static final String EXT_URL = "resource://android/assets/ext/";
-    private static final String PREFS = "claudebox";
+    private static final String PREFS = "ottoclaude";
     private static final String PREF_LAST_URL = "last_url";
     private static final float FONT_SCALE = 1.15f;
     private static final long DASHBOARD_DURATION_MS = 30_000;
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
         root.addView(makeVoiceButton(), voiceButtonParams());
         setContentView(root);
 
-        dashboard = new MediaSession(this, "ClaudeBox");
+        dashboard = new MediaSession(this, "OttoClaude");
 
         // Adresse de départ : un partage reçu, sinon la dernière conversation, sinon une nouvelle.
         String start = urlFromIntent(getIntent());

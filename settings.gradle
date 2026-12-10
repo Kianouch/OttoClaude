@@ -8,5 +8,5 @@ dependencyResolutionManagement {
         maven { url 'https://maven.mozilla.org/maven2/' }
     }
 }
-rootProject.name = "claude-box-webapp"
+rootProject.name = "OttoClaude"
 include ':app'

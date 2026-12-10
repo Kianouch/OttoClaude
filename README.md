@@ -1,6 +1,8 @@
-# Claude pour la box Ottocast
+# OttoClaude
 
-Appli Android qui ouvre claude.ai en plein écran sur la box Ottocast P3 Pro d'une Renault Captur, avec le micro et le mode vocal.
+> Projet personnel, **non officiel**, sans lien avec Anthropic ni Ottocast. « Claude » est une marque d'Anthropic.
+
+OttoClaude est une appli Android qui ouvre claude.ai en plein écran sur la box Ottocast P3 Pro d'une Renault Captur, avec le micro et le mode vocal.
 
 ## Objectif
 
@@ -18,7 +20,7 @@ D'où cette appli : elle embarque son propre moteur à jour (GeckoView, celui de
 - **Seul claude.ai** s'ouvre dans l'appli, en HTTPS uniquement ; les autres liens partent dans Firefox (sinon le navigateur par défaut).
 - **Micro** accordé à claude.ai seulement, caméra jamais.
 - **Connexion** : « Continuer avec l'e-mail » (Google bloque souvent sa connexion dans les navigateurs intégrés aux applis).
-- **Mises à jour** : proposées dans l'appli depuis les [releases](https://github.com/Kianouch/claude-box-webapp/releases) ; appui long sur le bouton rond pour vérifier.
+- **Mises à jour** : proposées dans l'appli depuis les [releases](https://github.com/Kianouch/OttoClaude/releases) ; appui long sur le bouton rond pour vérifier.
 - **Compilation** automatique par GitHub Actions à chaque envoi sur `main`.
 - **Clé de signature** hors du dépôt, fournie par les Secrets GitHub (voir ci-dessous).
 
@@ -39,7 +41,13 @@ Sans eux, la compilation s'arrête avec « Secret KEYSTORE_BASE64 manquant ».
 
 ## Historique des versions
 
+### 0.7
+- Le projet et l'appli s'appellent désormais **OttoClaude** (nom affiché, dépôt, fichiers APK, identifiant interne `net.kianouch.ottoclaude`).
+- Mise à jour intégrée branchée sur le dépôt `Kianouch/OttoClaude`.
+- Rien à garder des versions « Claude-box » : désinstaller l'ancienne appli si elle est présente.
+
 ### 0.6
+_(versions 0.1 à 0.6 publiées sous le nom « Claude-box »)_
 - Mise à jour intégrée : au lancement (une fois par jour), l'appli regarde la dernière release GitHub et propose de l'installer.
 - Appui long sur le bouton rond : vérifier les mises à jour tout de suite.
 - Chaque version compilée est publiée comme release GitHub (v0.6, v0.7…) avec son APK et son empreinte SHA-256.

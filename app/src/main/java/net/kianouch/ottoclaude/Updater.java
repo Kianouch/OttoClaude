@@ -1,4 +1,4 @@
-package net.kianouch.claudebox;
+package net.kianouch.ottoclaude;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -36,7 +36,7 @@ import javax.net.ssl.HttpsURLConnection;
  */
 final class Updater {
 
-    static final String REPO = "Kianouch/claude-box-webapp";
+    static final String REPO = "Kianouch/OttoClaude";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String PREF_LAST_CHECK = "last_update_check";
     private static final long CHECK_EVERY_MS = 24L * 60 * 60 * 1000;
@@ -88,7 +88,7 @@ final class Updater {
         String msg = "Version installée : " + local + "\nNouvelle version : " + remote;
         if (!notes.isEmpty()) msg += "\n\n" + (notes.length() > 600 ? notes.substring(0, 600) + "…" : notes);
         new AlertDialog.Builder(activity)
-                .setTitle("Mise à jour de Claude-box")
+                .setTitle("Mise à jour de OttoClaude")
                 .setMessage(msg)
                 .setPositiveButton("Installer", (d, w) -> startInstall(apkUrl))
                 .setNegativeButton("Plus tard", null)
@@ -96,9 +96,9 @@ final class Updater {
     }
 
     private void startInstall(String apkUrl) {
-        // Android demande une fois l'autorisation « installer des applis inconnues » pour Claude-box.
+        // Android demande une fois l'autorisation « installer des applis inconnues » pour OttoClaude.
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            toast("Autorise Claude-box à installer des applis, puis relance la mise à jour (appui long sur le bouton rond)");
+            toast("Autorise OttoClaude à installer des applis, puis relance la mise à jour (appui long sur le bouton rond)");
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())));
             return;
@@ -116,7 +116,7 @@ final class Updater {
                     HttpsURLConnection c = open(apkUrl);
                     long total = c.getContentLengthLong();
                     try (InputStream in = c.getInputStream();
-                         OutputStream out = session.openWrite("claude-box.apk", 0, total)) {
+                         OutputStream out = session.openWrite("ottoclaude.apk", 0, total)) {
                         byte[] buf = new byte[256 * 1024];
                         long done = 0;
                         int lastPct = -1;
@@ -190,7 +190,7 @@ final class Updater {
         c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(true); // github.com -> stockage GitHub, toujours en HTTPS
         c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream");
-        c.setRequestProperty("User-Agent", "Claude-box");
+        c.setRequestProperty("User-Agent", "OttoClaude");
         if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
         if (!"https".equals(c.getURL().getProtocol())) throw new SecurityException("Redirection non HTTPS");
         return c;

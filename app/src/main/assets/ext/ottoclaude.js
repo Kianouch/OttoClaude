@@ -1,8 +1,8 @@
-// Script injecté dans claude.ai par l'appli Claude box.
+// Script injecté dans claude.ai par l'appli OttoClaude.
 // Il ne lit que la page claude.ai et ne parle qu'à l'appli (messagerie native GeckoView).
 (function () {
   "use strict";
-  const port = browser.runtime.connectNative("claudebox");
+  const port = browser.runtime.connectNative("ottoclaude");
 
   // --- 1. Mémoriser la conversation en cours (pour la rouvrir au prochain lancement) ---
   let lastHref = "";
