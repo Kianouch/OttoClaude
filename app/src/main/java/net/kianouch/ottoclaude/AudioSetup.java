@@ -21,14 +21,14 @@ import java.util.List;
 
 /**
  * Réglages audio de la voiture (Raccourcis > Audio) :
- * - mode audio du moteur : « média » (recommandé) ou « appel » (Firefox d'origine), voir {@link GeckoPrefs} ;
+ * - sortie du son du moteur : d'origine (Firefox, par défaut) ou musique (expérimental), voir {@link GeckoPrefs} ;
  * - traitement du micro demandé par la page : écho + volume auto (recommandé) ou brut ;
  * - test du son de la page claude.ai, test du micro, liste des périphériques ;
  * - journal de diagnostic, avec envoi sur GitHub ou partage.
  *
  * L'ancien choix du « périphérique en mode voix d'appel » a été retiré : le moteur Firefox ne voit
- * qu'un seul micro (« Default audio input device ») et Android n'applique ce choix qu'au canal
- * « appel », que l'appli n'utilise plus. Le micro par défaut est aussi celui qui capte le mieux au test.
+ * qu'un seul micro (« Default audio input device ») et ce choix forcé pouvait dérouter le son.
+ * Le micro par défaut est aussi celui qui capte le mieux au test.
  */
 final class AudioSetup {
 
@@ -114,9 +114,9 @@ final class AudioSetup {
     // ------------------------------------------------------------------ écran « Audio »
 
     void showDialog() {
-        boolean media = GeckoPrefs.mediaMode(prefs);
+        boolean media = GeckoPrefs.outputMedia(prefs);
         String[] items = {
-                "Mode audio : " + (media ? "média (recommandé)" : "appel (Firefox d'origine)") + "  → changer",
+                "Sortie du son : " + (media ? "musique (expérimental)" : "d'origine (recommandé)") + "  → changer",
                 "Traitement du micro : " + (rawMic() ? "brut" : "écho + volume auto (recommandé)") + "  → changer",
                 "🔊 Tester le son de la page claude.ai",
                 "🎤 Tester le micro (parle pendant ~15 s)",
@@ -142,15 +142,14 @@ final class AudioSetup {
     }
 
     private void toggleAudioMode() {
-        boolean media = !GeckoPrefs.mediaMode(prefs);
-        prefs.edit().putBoolean(GeckoPrefs.PREF_AUDIO_MEDIA, media).commit();
+        boolean media = !GeckoPrefs.outputMedia(prefs);
+        prefs.edit().putBoolean(GeckoPrefs.PREF_OUTPUT_MEDIA, media).commit();
         new AlertDialog.Builder(activity)
-                .setTitle(media ? "Mode audio « média »" : "Mode audio « appel »")
+                .setTitle(media ? "Sortie du son : musique" : "Sortie du son : d'origine")
                 .setMessage((media
-                        ? "Le son de claude.ai reste sur le canal musique et le micro sur l'entrée normale. "
-                        + "C'est le réglage recommandé pour la box."
-                        : "Comportement d'origine de Firefox : canal « appel » dès que le micro est ouvert. "
-                        + "Utile seulement pour comparer.")
+                        ? "Expérimental : pendant le mode vocal, le son de claude.ai passe sur le canal musique "
+                        + "au lieu du canal « appel ». Le micro ne change pas."
+                        : "Comportement d'origine de Firefox (recommandé).")
                         + "\n\nL'appli doit redémarrer pour l'appliquer.")
                 .setPositiveButton("Redémarrer", (d, w) -> listener.restartApp())
                 .setNegativeButton("Plus tard", null)

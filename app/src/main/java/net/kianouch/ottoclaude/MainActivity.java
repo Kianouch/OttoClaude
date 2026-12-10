@@ -129,6 +129,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        DiagLog.init(getApplicationContext());   // journal conservé d'un démarrage à l'autre
         ttsEnabled = prefs.getBoolean(PREF_TTS, false);
 
         if (runtime == null) {
@@ -138,11 +139,11 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     .automaticFontSizeAdjustment(false)
                     .fontSizeFactor(FONT_SCALE)
                     .preferredColorScheme(colorSchemeFor(getResources().getConfiguration()))
-                    // Réglages internes du moteur (mode audio « média », voir GeckoPrefs).
+                    // Réglages internes du moteur (sortie du son, voir GeckoPrefs).
                     .configFilePath(GeckoPrefs.write(this, prefs))
                     .build();
-            DiagLog.add("Démarrage OttoClaude " + Updater.installedVersion(this) + ", mode audio "
-                    + (GeckoPrefs.mediaMode(prefs) ? "média" : "appel"));
+            DiagLog.add("Démarrage OttoClaude " + Updater.installedVersion(this) + ", sortie du son "
+                    + (GeckoPrefs.outputMedia(prefs) ? "musique (expérimental)" : "d'origine (Firefox)"));
             runtime = GeckoRuntime.create(getApplicationContext(), settings);
         } else {
             runtime.getSettings().setPreferredColorScheme(colorSchemeFor(getResources().getConfiguration()));
@@ -170,6 +171,11 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         driving = new Driving(this, this);
         audioSetup = new AudioSetup(this, prefs, this);
         audioSetup.apply();
+        // Le journal d'avant ce démarrage n'a pas été envoyé (plantage, redémarrage de la box…) : on l'envoie.
+        if (DiagLog.previousLastLine != null
+                && !DiagLog.previousLastLine.equals(prefs.getString(DiagUploader.PREF_LAST_LINE, null))) {
+            scheduleAutoUpload("Journal d'avant le redémarrage", 20_000);
+        }
         current = this;
         setupDashboard();
 
