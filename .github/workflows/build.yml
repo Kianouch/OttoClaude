@@ -13,10 +13,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '9.6.0'
       - run: gradle assembleRelease --no-daemon
       - run: gradle -q :app:dependencies --configuration releaseRuntimeClasspath | grep -i geckoview | head -3 || true
       - run: cp app/build/outputs/apk/release/app-release.apk Claude-box.apk
