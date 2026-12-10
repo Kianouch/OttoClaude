@@ -1,5 +1,9 @@
 # Versions
 
+## 0.15
+- **Mode vocal** : la lecture automatique du son est autorisée pour claude.ai. Le moteur Firefox la bloquait par défaut, ce qui peut empêcher la voix de Claude de démarrer, surtout quand le mode vocal est lancé par le bouton de l'appli ou du volant.
+- **Journal de diagnostic** enrichi : état de la connexion temps réel (WebRTC), état de l'audio de la page, lecture du son, bouton du site réellement cliqué, autorisations demandées par la page.
+
 ## 0.14
 - **Barre d'avancement** pendant le téléchargement de la mise à jour (pourcentage et Mo), avec bouton Annuler.
 - **Avis de mise à jour automatique** : vérification en arrière-plan toutes les 3 h, même appli fermée. Une notification « OttoClaude X.Y est disponible » ouvre directement la proposition d'installation ; si l'appli est ouverte, la proposition s'affiche tout de suite. Vérification aussi à chaque retour dans l'appli (au plus 1 fois par heure).

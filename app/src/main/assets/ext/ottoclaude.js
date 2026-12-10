@@ -34,6 +34,54 @@
     port.postMessage({ type: "mic", error: String(e) });
   }
 
+  // --- 0 bis. Diagnostic du mode vocal : connexion temps réel (WebRTC) et lecture du son ---
+  // Uniquement des états techniques (connexion, lecture), jamais le contenu.
+  function diag(text) { try { port.postMessage({ type: "diag", text: text }); } catch (e) { /* ignore */ } }
+  try {
+    const PC = window.wrappedJSObject.RTCPeerConnection;
+    if (PC) {
+      const seen = new WeakSet();
+      const watch = (pc) => {
+        if (seen.has(pc)) return;
+        seen.add(pc);
+        diag("WebRTC : connexion créée");
+        pc.addEventListener("connectionstatechange", () => diag("WebRTC : " + pc.connectionState));
+        pc.addEventListener("iceconnectionstatechange", () => diag("WebRTC ICE : " + pc.iceConnectionState));
+      };
+      ["setLocalDescription", "setRemoteDescription"].forEach((name) => {
+        const orig = PC.prototype[name];
+        exportFunction(function () {
+          try { watch(this); } catch (e) { /* ignore */ }
+          return orig.apply(this, arguments);
+        }, PC.prototype, { defineAs: name });
+      });
+    } else {
+      diag("WebRTC absent du moteur");
+    }
+  } catch (e) {
+    diag("Diagnostic WebRTC indisponible : " + e);
+  }
+  try {
+    const AC = window.wrappedJSObject.AudioContext;
+    if (AC) {
+      const origResume = AC.prototype.resume;
+      exportFunction(function () {
+        const ctx = this;
+        setTimeout(() => { try { diag("Audio de la page : " + ctx.state); } catch (e) { /* ignore */ } }, 1000);
+        return origResume.apply(this, arguments);
+      }, AC.prototype, { defineAs: "resume" });
+    }
+  } catch (e) {
+    diag("Diagnostic audio indisponible : " + e);
+  }
+  ["playing", "error"].forEach((ev) => {
+    document.addEventListener(ev, (e) => {
+      const t = e.target;
+      if (!t || !/^(AUDIO|VIDEO)$/.test(t.tagName || "")) return;
+      diag("Son " + t.tagName.toLowerCase() + " : " + (ev === "error" && t.error ? "erreur " + t.error.code : ev));
+    }, true);
+  });
+
   // --- 1. Mémoriser la conversation en cours (pour la rouvrir au prochain lancement) ---
   let lastHref = "";
   let baselineTimer = null;
@@ -136,6 +184,7 @@
     if (msg && msg.type === "voice") {
       const b = findVoiceButton();
       if (b) b.click();
+      if (b) diag("Bouton du site cliqué : « " + b.getAttribute("aria-label") + " »");
       port.postMessage({ type: "voice", found: !!b });
     }
   });
