@@ -3,6 +3,7 @@ package net.kianouch.ottoclaude;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
@@ -171,7 +172,23 @@ final class AudioSetup {
                 .setMessage(DiagLog.dump())
                 .setPositiveButton("OK", null)
                 .setNeutralButton("Vider", (d, w) -> DiagLog.clear())
+                .setNegativeButton("Partager", (d, w) -> shareDiag())
                 .show();
+    }
+
+    /** Envoie le journal par le menu de partage d'Android (par exemple Gmail, à soi-même). */
+    private void shareDiag() {
+        String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.FRANCE)
+                .format(new java.util.Date());
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "Journal OttoClaude " + when)
+                .putExtra(Intent.EXTRA_TEXT, DiagLog.dump());
+        try {
+            activity.startActivity(Intent.createChooser(send, "Envoyer le journal"));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(activity, "Aucune appli pour partager le journal", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showDevices() {

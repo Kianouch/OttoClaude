@@ -63,6 +63,9 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 
 ## Historique des versions
 
+### 0.17
+- **Journal de diagnostic** : bouton **Partager**, pour l'envoyer par Gmail (ou une autre appli) au lieu d'en prendre une photo. Objet du message : « Journal OttoClaude » suivi de la date.
+
 ### 0.16
 - **Mode vocal** : le bouton de l'appli (et du volant) simule désormais un vrai toucher sur le bouton vocal du site, au lieu d'un clic en JavaScript. Firefox refusait de démarrer l'audio de la page sans vrai geste (journal : « Audio de la page : suspended » puis « closed »), et claude.ai affichait « Mode vocal déconnecté ».
 - **Journal de diagnostic** : position du toucher envoyé, et présence d'un geste utilisateur quand la page démarre son audio.
