@@ -31,15 +31,36 @@ La compilation lit quatre Secrets du dépôt (Settings > Secrets and variables >
 Sans eux, la compilation s'arrête avec « Secret KEYSTORE_BASE64 manquant ».
 
 ## Fonctions
-- Hors réseau : page « tunnel » avec nouvel essai toutes les 5 s.
-- Rouvre la dernière conversation ; « Partager vers Claude » depuis les autres applis.
-- Version courte de chaque réponse publiée comme titre en cours (affichage tableau de bord via la box).
-- Thème clair/sombre suivant le mode nuit d'Android ; texte agrandi.
-- Bouton « mode vocal » sur le bord droit (appui long : vérifier les mises à jour).
-- Mise à jour intégrée depuis les releases GitHub.
-- Numéro de version : `appVersion` dans `app/build.gradle` ; historique dans `CHANGELOG.md`.
+
+Boutons sur le bord droit, de haut en bas :
+
+| Bouton | Appui | Appui long |
+|---|---|---|
+| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, modifier la liste | — |
+| 🏠 Je rentre | Claude prépare l'appart selon l'arrivée Waze | — |
+| 🔊 Haut-parleur | Lecture auto des réponses oui/non (pendant une lecture : stop) | — |
+| 🎙️ Mode vocal (orange) | Lance/arrête le mode vocal de claude.ai, musique en pause | Vérifier les mises à jour |
+
+- **Mode conduite** automatique au-delà de 15 km/h : texte plus grand, réponses lues.
+- **Hors réseau** : page « tunnel », nouvel essai toutes les 5 s, question en attente envoyée au retour du réseau.
+- **Tableau de bord** : « écoute », « réfléchit », puis la réponse courte ; touches piste suivante/précédente du volant = mode vocal.
+- **Liens** : cartes → Waze, le reste → Firefox ; seul claude.ai reste dans l'appli.
+- Rouvre la dernière conversation ; « Partager vers Claude » depuis les autres applis ; thème jour/nuit d'Android.
+- Numéro de version : `appVersion` dans `app/build.gradle` ; historique ci-dessous et dans `CHANGELOG.md`.
 
 ## Historique des versions
+
+### 0.8
+- **Lecture à voix haute** des réponses (voix d'Android), activable par le bouton haut-parleur.
+- **Musique** : baissée pendant la lecture, mise en pause pendant le mode vocal de claude.ai, puis reprise.
+- **Mode conduite** (au-delà de 15 km/h pendant 5 s, via le GPS) : texte et boutons plus grands, réponses lues automatiquement ; fin après 1 min à l'arrêt.
+- **Cartes vers Waze** : liens Google Maps, Apple Plans, `geo:` et Waze ouverts directement en navigation Waze (sinon Google Maps).
+- **Raccourcis** (bouton éclair) : questions toutes prêtes, modifiables dans l'appli.
+- **Contexte voiture** : position et vitesse ajoutées à la question ; Claude va chercher autonomie et trajet dans Home Assistant.
+- **Je rentre** (bouton maison) : Claude prépare l'appartement selon l'heure d'arrivée Waze.
+- **Question en attente** sur la page tunnel : envoyée automatiquement au retour du réseau.
+- **Tableau de bord vivant** : « Claude écoute… », « Claude réfléchit… », puis la réponse courte.
+- **Boutons du volant** (piste suivante/précédente) : lancent le mode vocal quand OttoClaude est le média en cours.
 
 ### 0.7
 - Le projet et l'appli s'appellent désormais **OttoClaude** (nom affiché, dépôt, fichiers APK, identifiant interne `net.kianouch.ottoclaude`).

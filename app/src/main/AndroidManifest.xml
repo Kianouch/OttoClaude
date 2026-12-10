@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Mise à jour intégrée : Android demande quand même une confirmation à chaque installation. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Mode conduite (vitesse GPS) et « contexte voiture » (position). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Android 11+ : pouvoir trouver Firefox et les navigateurs installés. -->
     <queries>
@@ -12,6 +15,11 @@
         <package android:name="org.mozilla.firefox_beta" />
         <package android:name="org.mozilla.fenix" />
         <package android:name="org.mozilla.focus" />
+        <package android:name="com.waze" />
+        <package android:name="com.google.android.apps.maps" />
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

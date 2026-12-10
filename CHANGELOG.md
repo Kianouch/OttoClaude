@@ -1,5 +1,17 @@
 # Versions
 
+## 0.8
+- **Lecture à voix haute** des réponses (voix d'Android), activable par le bouton haut-parleur.
+- **Musique** : baissée pendant la lecture, mise en pause pendant le mode vocal de claude.ai, puis reprise.
+- **Mode conduite** (au-delà de 15 km/h pendant 5 s, via le GPS) : texte et boutons plus grands, réponses lues automatiquement ; fin après 1 min à l'arrêt.
+- **Cartes vers Waze** : liens Google Maps, Apple Plans, `geo:` et Waze ouverts directement en navigation Waze (sinon Google Maps).
+- **Raccourcis** (bouton éclair) : questions toutes prêtes, modifiables dans l'appli.
+- **Contexte voiture** : position et vitesse ajoutées à la question ; Claude va chercher autonomie et trajet dans Home Assistant.
+- **Je rentre** (bouton maison) : Claude prépare l'appartement selon l'heure d'arrivée Waze.
+- **Question en attente** sur la page tunnel : envoyée automatiquement au retour du réseau.
+- **Tableau de bord vivant** : « Claude écoute… », « Claude réfléchit… », puis la réponse courte.
+- **Boutons du volant** (piste suivante/précédente) : lancent le mode vocal quand OttoClaude est le média en cours.
+
 ## 0.7
 - Le projet et l'appli s'appellent désormais **OttoClaude** (nom affiché, dépôt, fichiers APK, identifiant interne `net.kianouch.ottoclaude`).
 - Mise à jour intégrée branchée sur le dépôt `Kianouch/OttoClaude`.

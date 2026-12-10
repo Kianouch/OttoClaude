@@ -2,8 +2,10 @@ package net.kianouch.ottoclaude;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.media.MediaMetadata;
@@ -13,12 +15,15 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import org.json.JSONException;
@@ -36,21 +41,22 @@ import org.mozilla.geckoview.WebRequestError;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * Claude en plein écran pour la box Ottocast (version : voir app/build.gradle).
+ * OttoClaude : Claude en plein écran pour la box Ottocast (version : voir app/build.gradle).
  *
  * - Moteur GeckoView (Firefox) embarqué : indépendant de la WebView trop ancienne de la box.
- * - Seul claude.ai s'ouvre dans l'appli, et uniquement en HTTPS.
- * - Tous les autres liens partent dans Firefox, ou à défaut dans le navigateur par défaut.
+ * - Seul claude.ai s'ouvre dans l'appli, en HTTPS ; les cartes partent dans Waze, le reste dans Firefox.
  * - Micro accordé à claude.ai uniquement, caméra jamais.
- * - Thème clair/sombre calé sur le mode jour/nuit d'Android.
- * - Rouvre la dernière conversation, accepte les partages, page « tunnel » hors réseau.
- * - Publie une version courte de chaque réponse comme « titre en cours » (tableau de bord).
+ * - Lecture des réponses à voix haute, musique baissée ou mise en pause pendant que Claude parle.
+ * - Mode conduite (vitesse GPS) : texte et boutons plus grands, lecture à voix haute automatique.
+ * - Raccourcis (questions toutes prêtes, contexte voiture, maison), page « tunnel » avec question en attente.
+ * - Tableau de bord : « Claude écoute / réfléchit » puis la réponse courte ; boutons du volant.
  * - Mise à jour intégrée depuis les releases GitHub (voir Updater).
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements Driving.Listener {
 
     private static final String HOME_URL = "https://claude.ai/new";
     private static final String NATIVE_APP = "ottoclaude";
@@ -58,8 +64,20 @@ public class MainActivity extends Activity {
     private static final String EXT_URL = "resource://android/assets/ext/";
     private static final String PREFS = "ottoclaude";
     private static final String PREF_LAST_URL = "last_url";
+    private static final String PREF_TTS = "tts_enabled";
+    private static final String PREF_PROMPTS = "quick_prompts";
     private static final float FONT_SCALE = 1.15f;
+    private static final float FONT_SCALE_DRIVING = 1.4f;
     private static final long DASHBOARD_DURATION_MS = 30_000;
+
+    private static final String HOME_PROMPT = "Je rentre à la maison : regarde dans Home Assistant mon heure "
+            + "d'arrivée (Waze) et prépare l'appartement (chauffage) pour mon retour. Réponds court, je conduis.";
+    private static final String[] DEFAULT_PROMPTS = {
+            "Trouve une station essence sur mon trajet",
+            "Résume mes derniers mails importants",
+            "Quoi de neuf à la maison ? (Home Assistant)",
+            "Combien de temps pour rentrer à la maison ? (Waze)"
+    };
 
     private static final int REQ_ANDROID_PERMS = 1;
     private static final int REQ_FILE = 2;
@@ -75,11 +93,20 @@ public class MainActivity extends Activity {
     private boolean pageLoaded;
     private String pendingUrl;
 
+    private SharedPreferences prefs;
     private Updater updater;
+    private Speaker speaker;
+    private Driving driving;
+    private boolean ttsEnabled;
+    private boolean drivingMuted;
+    private boolean voiceActive;
+
     private WebExtension.Port port;
     private MediaSession dashboard;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable clearDashboard = this::hideDashboard;
+
+    private ImageButton btnQuick, btnHome, btnTts, btnVoice;
 
     private GeckoSession.PermissionDelegate.Callback pendingAndroidPerms;
     private FilePrompt pendingFilePrompt;
@@ -91,6 +118,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        ttsEnabled = prefs.getBoolean(PREF_TTS, false);
 
         if (runtime == null) {
             GeckoRuntimeSettings settings = new GeckoRuntimeSettings.Builder()
@@ -103,6 +132,7 @@ public class MainActivity extends Activity {
             runtime = GeckoRuntime.create(getApplicationContext(), settings);
         } else {
             runtime.getSettings().setPreferredColorScheme(colorSchemeFor(getResources().getConfiguration()));
+            runtime.getSettings().setFontSizeFactor(FONT_SCALE);
         }
 
         session = new GeckoSession();
@@ -116,14 +146,18 @@ public class MainActivity extends Activity {
         view.setSession(session);
         root.addView(view, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(makeVoiceButton(), voiceButtonParams());
+        root.addView(makeButtonColumn(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.CENTER_VERTICAL));
         setContentView(root);
 
-        dashboard = new MediaSession(this, "OttoClaude");
+        speaker = new Speaker(this);
+        driving = new Driving(this, this);
+        setupDashboard();
 
         // Adresse de départ : un partage reçu, sinon la dernière conversation, sinon une nouvelle.
         String start = urlFromIntent(getIntent());
-        if (start == null) start = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_LAST_URL, HOME_URL);
+        if (start == null) start = prefs.getString(PREF_LAST_URL, HOME_URL);
         pendingUrl = start;
 
         // On installe d'abord le petit module qui fait le pont avec claude.ai, puis on charge la page.
@@ -134,13 +168,20 @@ public class MainActivity extends Activity {
                     loadPending();
                 }, e -> loadPending());
 
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_ANDROID_PERMS);
-        }
+        requestMissingPermissions();
 
-        // Mise à jour intégrée : vérification discrète une fois par jour (appui long sur le bouton rond = tout de suite).
+        // Mise à jour intégrée : vérification discrète une fois par jour (appui long sur le bouton vocal = tout de suite).
         updater = new Updater(this);
-        updater.checkDaily(getSharedPreferences(PREFS, MODE_PRIVATE));
+        updater.checkDaily(prefs);
+    }
+
+    private void requestMissingPermissions() {
+        List<String> missing = new ArrayList<>();
+        for (String p : new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION}) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+        }
+        if (missing.isEmpty()) driving.start();
+        else requestPermissions(missing.toArray(new String[0]), REQ_ANDROID_PERMS);
     }
 
     private void loadPending() {
@@ -150,14 +191,30 @@ public class MainActivity extends Activity {
         pendingUrl = null;
     }
 
+    private void load(String url) {
+        if (pageLoaded) session.loadUri(url);
+        else pendingUrl = url;
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
         String url = urlFromIntent(intent);
-        if (url == null) return;
-        if (pageLoaded) session.loadUri(url);
-        else pendingUrl = url;
+        if (url != null) load(url);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        driving.start();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // L'appli passe en arrière-plan : on rend la musique.
+        setVoiceActive(false);
     }
 
     @Override
@@ -176,6 +233,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        driving.stop();
+        speaker.shutdown();
         if (dashboard != null) dashboard.release();
         if (session != null) session.close();
         super.onDestroy();
@@ -191,15 +250,19 @@ public class MainActivity extends Activity {
                 : GeckoRuntimeSettings.COLOR_SCHEME_LIGHT;
     }
 
+    private static String askUrl(String question) {
+        return HOME_URL + "?q=" + Uri.encode(question.trim());
+    }
+
     /** Texte ou lien partagé depuis une autre appli : nouvelle conversation pré-remplie. */
     private static String urlFromIntent(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
         CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (text == null || text.toString().trim().isEmpty()) return null;
-        return HOME_URL + "?q=" + Uri.encode(text.toString().trim());
+        return askUrl(text.toString());
     }
 
-    /** Seul claude.ai reste dans l'appli (en HTTPS seulement). Tout le reste part dans le navigateur. */
+    /** Seul claude.ai reste dans l'appli (en HTTPS seulement). */
     private static boolean isInternal(Uri uri) {
         String host = uri.getHost();
         if (host == null) return false;
@@ -212,8 +275,17 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && isInternal(u);
     }
 
-    /** Ouvre le lien dans Firefox s'il est installé, sinon dans le navigateur par défaut. */
+    /** Cartes -> Waze (ou Google Maps) ; tout le reste -> Firefox, sinon le navigateur par défaut. */
     private void openExternally(Uri uri) {
+        Intent nav = MapsLinks.toNavigation(uri);
+        if (nav != null) {
+            try {
+                startActivity(nav);
+                return;
+            } catch (ActivityNotFoundException ignored) {
+                // Ni Waze ni Google Maps : on retombe sur le navigateur.
+            }
+        }
         for (String pkg : FIREFOX_PACKAGES) {
             try {
                 Intent i = new Intent(Intent.ACTION_VIEW, uri);
@@ -235,47 +307,199 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ------------------------------------------------------------------ bouton mode vocal
-
-    private ImageButton makeVoiceButton() {
-        ImageButton b = new ImageButton(this);
-        b.setImageResource(R.drawable.ic_voice);
-        b.setBackgroundResource(R.drawable.btn_voice_bg);
-        b.setContentDescription("Mode vocal");
-        b.setElevation(dp(4));
-        b.setOnClickListener(v -> {
-            if (port == null) {
-                Toast.makeText(this, "Claude n'est pas encore chargé", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            try {
-                port.postMessage(new JSONObject().put("type", "voice"));
-            } catch (JSONException ignored) {
-            }
-        });
-        b.setOnLongClickListener(v -> {
-            updater.check(true);
-            return true;
-        });
-        return b;
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
-    private FrameLayout.LayoutParams voiceButtonParams() {
-        int size = dp(52);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size,
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        lp.setMarginEnd(dp(10));
-        return lp;
-    }
-
-    private int dp(int v) {
+    private int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    // ------------------------------------------------------------------ tableau de bord
+    // ------------------------------------------------------------------ colonne de boutons
 
-    /** Publie la réponse courte comme « titre en cours » ; la box la relaie à la voiture. */
-    private void showOnDashboard(String text) {
+    private LinearLayout makeButtonColumn() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(0, 0, dp(10), 0);
+
+        btnQuick = smallButton(R.drawable.ic_bolt, "Raccourcis", v -> showQuickMenu());
+        btnHome = smallButton(R.drawable.ic_home, "Je rentre à la maison", v -> ask(HOME_PROMPT));
+        btnTts = smallButton(R.drawable.ic_speaker_off, "Lecture à voix haute", v -> toggleTts());
+        btnVoice = new ImageButton(this);
+        btnVoice.setImageResource(R.drawable.ic_voice);
+        btnVoice.setBackgroundResource(R.drawable.btn_voice_bg);
+        btnVoice.setContentDescription("Mode vocal (appui long : mises à jour)");
+        btnVoice.setElevation(dp(4));
+        btnVoice.setOnClickListener(v -> toggleVoice());
+        btnVoice.setOnLongClickListener(v -> {
+            updater.check(true);
+            return true;
+        });
+
+        col.addView(btnQuick);
+        col.addView(btnHome);
+        col.addView(btnTts);
+        col.addView(btnVoice);
+        applyButtonSizes(false);
+        refreshTtsIcon();
+        return col;
+    }
+
+    private ImageButton smallButton(int icon, String description, android.view.View.OnClickListener click) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(icon);
+        b.setBackgroundResource(R.drawable.btn_small_bg);
+        b.setContentDescription(description);
+        b.setElevation(dp(3));
+        b.setOnClickListener(click);
+        return b;
+    }
+
+    private void applyButtonSizes(boolean big) {
+        int small = dp(big ? 56 : 44), main = dp(big ? 68 : 54), gap = dp(big ? 14 : 10);
+        for (ImageButton b : new ImageButton[]{btnQuick, btnHome, btnTts}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(small, small);
+            lp.bottomMargin = gap;
+            b.setLayoutParams(lp);
+        }
+        btnVoice.setLayoutParams(new LinearLayout.LayoutParams(main, main));
+    }
+
+    // ------------------------------------------------------------------ voix
+
+    private boolean shouldSpeak() {
+        if (voiceActive) return false;                 // claude.ai parle déjà lui-même
+        return driving.isDriving() ? !drivingMuted : ttsEnabled;
+    }
+
+    private void toggleTts() {
+        if (speaker.isSpeaking()) {                    // un appui pendant la lecture : on se tait
+            speaker.stop();
+            return;
+        }
+        if (driving.isDriving()) {
+            drivingMuted = !drivingMuted;
+        } else {
+            ttsEnabled = !ttsEnabled;
+            prefs.edit().putBoolean(PREF_TTS, ttsEnabled).apply();
+        }
+        refreshTtsIcon();
+        toast(shouldSpeak() ? "Lecture des réponses à voix haute : activée" : "Lecture à voix haute : coupée");
+    }
+
+    /** Icône du haut-parleur : allumée si les réponses sont lues automatiquement. */
+    private void refreshTtsIcon() {
+        boolean on = (driving != null && driving.isDriving()) ? !drivingMuted : ttsEnabled;
+        btnTts.setImageResource(on ? R.drawable.ic_speaker : R.drawable.ic_speaker_off);
+    }
+
+    private void toggleVoice() {
+        if (port == null) {
+            toast("Claude n'est pas encore chargé");
+            return;
+        }
+        speaker.stop();
+        try {
+            port.postMessage(new JSONObject().put("type", "voice"));
+        } catch (JSONException ignored) {
+        }
+        setVoiceActive(!voiceActive);
+        if (voiceActive) showOnDashboard("Claude écoute…", 15_000);
+    }
+
+    /** Mode vocal de claude.ai : la musique est en pause tant qu'il est actif. */
+    private void setVoiceActive(boolean on) {
+        voiceActive = on;
+        speaker.holdMusic(on);
+        refreshTtsIcon();
+    }
+
+    // ------------------------------------------------------------------ mode conduite
+
+    @Override
+    public void onDrivingChanged(boolean isDriving) {
+        drivingMuted = false;
+        runtime.getSettings().setFontSizeFactor(isDriving ? FONT_SCALE_DRIVING : FONT_SCALE);
+        applyButtonSizes(isDriving);
+        refreshTtsIcon();
+        toast(isDriving ? "Mode conduite : texte agrandi, réponses lues à voix haute"
+                : "Mode conduite terminé");
+    }
+
+    // ------------------------------------------------------------------ raccourcis
+
+    private List<String> prompts() {
+        String saved = prefs.getString(PREF_PROMPTS, null);
+        List<String> list = new ArrayList<>();
+        for (String s : (saved == null ? String.join("\n", DEFAULT_PROMPTS) : saved).split("\n")) {
+            if (!s.trim().isEmpty()) list.add(s.trim());
+        }
+        return list;
+    }
+
+    private void showQuickMenu() {
+        List<String> p = prompts();
+        List<String> items = new ArrayList<>();
+        items.add("📍 Contexte voiture (position, autonomie, trajet)");
+        items.addAll(p);
+        items.add("✏️ Modifier la liste");
+        new AlertDialog.Builder(this)
+                .setTitle("Raccourcis")
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which == 0) askWithCarContext();
+                    else if (which == items.size() - 1) editPrompts();
+                    else ask(p.get(which - 1));
+                })
+                .show();
+    }
+
+    private void editPrompts() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMinLines(5);
+        input.setText(String.join("\n", prompts()));
+        int pad = dp(20);
+        input.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+                .setTitle("Une question par ligne")
+                .setView(input)
+                .setPositiveButton("Enregistrer", (d, w) ->
+                        prefs.edit().putString(PREF_PROMPTS, input.getText().toString().trim()).apply())
+                .setNeutralButton("Par défaut", (d, w) -> prefs.edit().remove(PREF_PROMPTS).apply())
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void ask(String question) {
+        speaker.stop();
+        load(askUrl(question));
+    }
+
+    private void askWithCarContext() {
+        toast("Je récupère la position…");
+        new Thread(() -> {
+            String sentence = driving.contextSentence();
+            handler.post(() -> ask(sentence));
+        }).start();
+    }
+
+    // ------------------------------------------------------------------ tableau de bord et volant
+
+    private void setupDashboard() {
+        dashboard = new MediaSession(this, "OttoClaude");
+        // Touches du volant / de la voiture, quand OttoClaude est le « média en cours ».
+        dashboard.setCallback(new MediaSession.Callback() {
+            @Override public void onSkipToNext() { toggleVoice(); }
+            @Override public void onSkipToPrevious() { toggleVoice(); }
+            @Override public void onPause() { speaker.stop(); }
+            @Override public void onStop() { speaker.stop(); }
+            @Override public void onPlay() { }
+        });
+    }
+
+    /** Publie un texte comme « titre en cours » ; la box le relaie au combiné de la voiture. */
+    private void showOnDashboard(String text, long durationMs) {
         if (text == null || text.isEmpty()) return;
         dashboard.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, text)
@@ -285,14 +509,15 @@ public class MainActivity extends Activity {
                 .build());
         dashboard.setPlaybackState(new PlaybackState.Builder()
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f)
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE)
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
                 .build());
         dashboard.setActive(true);
         handler.removeCallbacks(clearDashboard);
-        handler.postDelayed(clearDashboard, DASHBOARD_DURATION_MS);
+        handler.postDelayed(clearDashboard, durationMs);
     }
 
-    /** Rend la main (à Spotify par exemple) au bout de 30 secondes. */
+    /** Rend la main (à Spotify par exemple). */
     private void hideDashboard() {
         dashboard.setPlaybackState(new PlaybackState.Builder()
                 .setState(PlaybackState.STATE_STOPPED, 0, 0f)
@@ -328,18 +553,22 @@ public class MainActivity extends Activity {
                 Uri u = Uri.parse(msg.optString("href"));
                 String path = u.getPath() == null ? "" : u.getPath();
                 if ("https".equals(u.getScheme()) && isInternal(u) && path.startsWith("/chat/")) {
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putString(PREF_LAST_URL, u.toString()).apply();
+                    prefs.edit().putString(PREF_LAST_URL, u.toString()).apply();
                 }
                 break;
             }
+            case "state":
+                if ("thinking".equals(msg.optString("state"))) showOnDashboard("Claude réfléchit…", 60_000);
+                break;
             case "reply":
-                showOnDashboard(msg.optString("text"));
+                showOnDashboard(msg.optString("text"), DASHBOARD_DURATION_MS);
+                if (shouldSpeak()) speaker.speak(msg.optString("full", msg.optString("text")));
                 break;
             case "voice":
                 if (!msg.optBoolean("found")) {
-                    Toast.makeText(this, "Bouton du mode vocal introuvable sur cette page",
-                            Toast.LENGTH_SHORT).show();
+                    setVoiceActive(false);
+                    hideDashboard();
+                    toast("Bouton du mode vocal introuvable sur cette page");
                 }
                 break;
             default:
@@ -367,7 +596,7 @@ public class MainActivity extends Activity {
                 }
                 return GeckoResult.allow();
             }
-            // Tout le reste (y compris http, intent:, mailto:) part hors de l'appli.
+            // Tout le reste (cartes, autres sites, http, intent:, mailto:) part hors de l'appli.
             openExternally(uri);
             return GeckoResult.deny();
         }
@@ -385,7 +614,7 @@ public class MainActivity extends Activity {
 
         @Override
         public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
-            // Pas de réseau (tunnel, parking…) : page maison avec nouvel essai toutes les 5 s.
+            // Pas de réseau (tunnel, parking…) : page maison, nouvel essai toutes les 5 s.
             String target = (uri != null && isClaudeOrigin(uri)) ? uri : HOME_URL;
             return GeckoResult.fromValue(tunnelPage(target));
         }
@@ -396,32 +625,53 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Page « tunnel ». On peut y taper (ou dicter au clavier) une question : elle est mise dans
+     * l'adresse de la prochaine tentative, donc elle survit aux échecs et part au retour du réseau.
+     */
     private static String tunnelPage(String target) {
+        String queued = "";
+        try {
+            String q = Uri.parse(target).getQueryParameter("q");
+            if (q != null) queued = q;
+        } catch (UnsupportedOperationException ignored) {
+        }
         String html = "<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<title>Dans le tunnel</title><style>"
-                + ":root{color-scheme:light dark;--bg:#f5f0e8;--fg:#2b2a27;--mute:#6b675f;--acc:#d97757}"
-                + "@media (prefers-color-scheme:dark){:root{--bg:#1f1e1c;--fg:#ece7de;--mute:#a39e94}}"
+                + ":root{color-scheme:light dark;--bg:#f5f0e8;--fg:#2b2a27;--mute:#6b675f;--acc:#d97757;--field:#fff}"
+                + "@media (prefers-color-scheme:dark){:root{--bg:#1f1e1c;--fg:#ece7de;--mute:#a39e94;--field:#2b2a27}}"
                 + "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
                 + "background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,sans-serif;text-align:center}"
-                + "main{padding:24px;max-width:520px}.car{font-size:64px}"
+                + "main{padding:24px;max-width:560px;width:100%;box-sizing:border-box}.car{font-size:64px}"
                 + "h1{font-size:26px;margin:.3em 0}p{color:var(--mute);margin:.4em 0}"
-                + ".n{color:var(--acc);font-weight:600}button{margin-top:18px;padding:12px 28px;border:0;"
-                + "border-radius:24px;background:var(--acc);color:#fff;font-size:17px}"
+                + ".n{color:var(--acc);font-weight:600}"
+                + "textarea{width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;"
+                + "border:1px solid var(--mute);background:var(--field);color:var(--fg);font:17px system-ui,sans-serif}"
+                + "button{margin-top:12px;padding:12px 26px;border:0;border-radius:24px;background:var(--acc);"
+                + "color:#fff;font-size:17px}"
                 + "</style></head><body><main>"
                 + "<div class='car'>🚗💨🕳️</div>"
                 + "<h1>La Captur est dans un tunnel</h1>"
                 + "<p>Claude ne capte plus rien. Il en profite pour méditer sur le sens des phares.</p>"
                 + "<p>Nouvel essai dans <span class='n' id='n'>5</span> s…</p>"
+                + "<textarea id='q' rows='2' placeholder='Une question en attendant ? Elle partira à la sortie du tunnel.'>"
+                + escapeHtml(queued) + "</textarea>"
                 + "<button onclick='go()'>Réessayer maintenant</button>"
                 + "</main><script>"
-                + "var t=" + JSONObject.quote(target) + ",n=5;"
-                + "function go(){location.replace(t)}"
+                + "var base=" + JSONObject.quote(HOME_URL) + ",t=" + JSONObject.quote(target) + ",n=5;"
+                + "function go(){var v=document.getElementById('q').value.trim();"
+                + "location.replace(v?base+'?q='+encodeURIComponent(v):t)}"
+                + "window.addEventListener('online',go);"
                 + "setInterval(function(){n--;if(n<=0){go();n=5}"
                 + "document.getElementById('n').textContent=n},1000);"
                 + "</script></body></html>";
         return "data:text/html;charset=utf-8;base64,"
                 + Base64.encodeToString(html.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+    }
+
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;");
     }
 
     // ------------------------------------------------------------------ autorisations
@@ -468,7 +718,9 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
-        if (code != REQ_ANDROID_PERMS || pendingAndroidPerms == null) return;
+        if (code != REQ_ANDROID_PERMS) return;
+        if (Arrays.asList(perms).contains(Manifest.permission.ACCESS_FINE_LOCATION)) driving.start();
+        if (pendingAndroidPerms == null) return;
         boolean ok = results.length > 0;
         for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
         if (ok) pendingAndroidPerms.grant();
