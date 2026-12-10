@@ -25,6 +25,11 @@ Sans eux, la compilation s'arrête avec « Secret KEYSTORE_BASE64 manquant ».
 
 ## Historique des versions
 
+### 0.5
+- Nouvelle clé de signature, gardée hors du dépôt (Secrets GitHub) : le dépôt peut devenir public.
+- Aucun mot de passe dans le code.
+- À l'installation : désinstaller une fois l'ancienne Claude-box (signature différente), puis se reconnecter.
+
 ### 0.4
 - Page « La Captur est dans un tunnel » quand le réseau manque, avec nouvel essai automatique toutes les 5 s.
 - Rouvre la dernière conversation au lancement (au lieu d'en créer une nouvelle).
