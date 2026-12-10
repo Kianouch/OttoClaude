@@ -48,7 +48,25 @@ Boutons sur le bord droit, de haut en bas :
 - Rouvre la dernière conversation ; « Partager vers Claude » depuis les autres applis ; thème jour/nuit d'Android.
 - Numéro de version : `appVersion` dans `app/build.gradle` ; historique ci-dessous et dans `CHANGELOG.md`.
 
+## Alertes Home Assistant
+
+Home Assistant peut faire parler OttoClaude via l'appli compagnon HA installée sur la box :
+
+```yaml
+action: script.ottoclaude_annonce
+data:
+  message: "La porte d'entrée est ouverte."
+```
+
+Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `command_broadcast_intent`
+(action `net.kianouch.ottoclaude.ANNOUNCE`, extras `text` et `ts`). Une alerte de plus de 10 min est ignorée.
+
 ## Historique des versions
+
+### 0.9
+- **Alertes proactives de Home Assistant** : HA envoie un message à son appli compagnon sur la box, qui le transmet à OttoClaude ; il est lu à voix haute (musique baissée) et affiché au tableau de bord, même si OttoClaude est fermé.
+- Alertes de plus de 10 minutes ignorées (box éteinte entre-temps).
+- Côté Home Assistant : script `script.ottoclaude_annonce` + automatisations autonomie basse, porte d'entrée ouverte en ton absence, alarme déclenchée.
 
 ### 0.8
 - **Lecture à voix haute** des réponses (voix d'Android), activable par le bouton haut-parleur.

@@ -87,6 +87,8 @@ public class MainActivity extends Activity implements Driving.Listener {
     };
 
     private static GeckoRuntime runtime;
+    /** Écran en cours, pour que les alertes Home Assistant passent par lui s'il est ouvert. */
+    static volatile MainActivity current;
 
     private GeckoSession session;
     private boolean canGoBack;
@@ -153,6 +155,7 @@ public class MainActivity extends Activity implements Driving.Listener {
 
         speaker = new Speaker(this);
         driving = new Driving(this, this);
+        current = this;
         setupDashboard();
 
         // Adresse de départ : un partage reçu, sinon la dernière conversation, sinon une nouvelle.
@@ -232,6 +235,7 @@ public class MainActivity extends Activity implements Driving.Listener {
 
     @Override
     protected void onDestroy() {
+        if (current == this) current = null;
         handler.removeCallbacksAndMessages(null);
         driving.stop();
         speaker.shutdown();
@@ -413,6 +417,15 @@ public class MainActivity extends Activity implements Driving.Listener {
         voiceActive = on;
         speaker.holdMusic(on);
         refreshTtsIcon();
+    }
+
+    // ------------------------------------------------------------------ alertes Home Assistant
+
+    /** Alerte envoyée par Home Assistant : lue à voix haute (même si la lecture auto est coupée) et affichée. */
+    void announce(String text) {
+        showOnDashboard("⚠ " + text, 60_000);
+        speaker.speak(text);
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
     // ------------------------------------------------------------------ mode conduite

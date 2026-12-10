@@ -1,5 +1,10 @@
 # Versions
 
+## 0.9
+- **Alertes proactives de Home Assistant** : HA envoie un message à son appli compagnon sur la box, qui le transmet à OttoClaude ; il est lu à voix haute (musique baissée) et affiché au tableau de bord, même si OttoClaude est fermé.
+- Alertes de plus de 10 minutes ignorées (box éteinte entre-temps).
+- Côté Home Assistant : script `script.ottoclaude_annonce` + automatisations autonomie basse, porte d'entrée ouverte en ton absence, alarme déclenchée.
+
 ## 0.8
 - **Lecture à voix haute** des réponses (voix d'Android), activable par le bouton haut-parleur.
 - **Musique** : baissée pendant la lecture, mise en pause pendant le mode vocal de claude.ai, puis reprise.

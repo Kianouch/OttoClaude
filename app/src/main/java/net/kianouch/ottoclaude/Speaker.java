@@ -26,6 +26,8 @@ final class Speaker implements TextToSpeech.OnInitListener {
     private volatile int pending;
     private volatile int gen;   // numéro de lecture : ignore les fins de lectures précédentes
     private boolean holding;
+    private String queued;            // texte demandé avant que la voix soit prête
+    private Runnable onAllDone;       // appelé quand tout a été lu
 
     Speaker(Context context) {
         audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -59,17 +61,35 @@ final class Speaker implements TextToSpeech.OnInitListener {
             @Override public void onStop(String id, boolean interrupted) { finished(id); }
         });
         ready = true;
+        String q;
+        synchronized (this) {
+            q = queued;
+            queued = null;
+        }
+        if (q != null) speak(q);
+    }
+
+    /** Action à lancer quand toute la lecture est terminée (utilisé pour les alertes en arrière-plan). */
+    void setOnAllDone(Runnable r) {
+        onAllDone = r;
     }
 
     private synchronized void finished(String id) {
         if (id == null || !id.startsWith("g" + gen + "-")) return;
         if (pending > 0) pending--;
-        if (pending == 0) audio.abandonAudioFocusRequest(duck);
+        if (pending == 0) {
+            audio.abandonAudioFocusRequest(duck);
+            if (onAllDone != null) onAllDone.run();
+        }
     }
 
     /** Lit le texte en entier (découpé en morceaux), en baissant la musique pendant ce temps. */
     synchronized void speak(String text) {
-        if (!ready || text == null || text.trim().isEmpty()) return;
+        if (text == null || text.trim().isEmpty()) return;
+        if (!ready) {
+            queued = text;
+            return;
+        }
         tts.stop();
         audio.requestAudioFocus(duck);
         String t = text.trim();

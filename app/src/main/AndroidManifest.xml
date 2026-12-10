@@ -51,5 +51,11 @@
             </intent-filter>
         </activity>
         <receiver android:name=".InstallReceiver" android:exported="false" />
+        <!-- Alertes de Home Assistant, relayées par son appli compagnon sur la box. -->
+        <receiver android:name=".AnnounceReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="net.kianouch.ottoclaude.ANNOUNCE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
