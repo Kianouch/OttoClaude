@@ -34,6 +34,7 @@ import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission;
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource;
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt;
 import org.mozilla.geckoview.GeckoView;
@@ -808,6 +809,34 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             }
             callback.grant((MediaSource) null, mic);
             DiagLog.add("Micro accordé à claude.ai : " + mic.name);
+        }
+
+        @Override
+        public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission perm) {
+            // Lecture automatique du son : sans elle, le moteur bloque la voix de Claude
+            // (surtout quand le mode vocal est lancé par le bouton de l'appli ou du volant,
+            // qui ne compte pas comme un vrai geste sur la page). Autorisée pour claude.ai seulement.
+            boolean autoplay = perm.permission == PERMISSION_AUTOPLAY_AUDIBLE
+                    || perm.permission == PERMISSION_AUTOPLAY_INAUDIBLE;
+            if (autoplay && isClaudeOrigin(perm.uri)) {
+                DiagLog.add("Lecture du son autorisée à claude.ai (" + permissionName(perm.permission) + ")");
+                return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW);
+            }
+            DiagLog.add("Autorisation demandée par " + Uri.parse(perm.uri).getHost() + " : "
+                    + permissionName(perm.permission) + " (non accordée)");
+            return GeckoSession.PermissionDelegate.super.onContentPermissionRequest(s, perm);
+        }
+    }
+
+    private static String permissionName(int p) {
+        switch (p) {
+            case GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE: return "son automatique";
+            case GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE: return "lecture muette";
+            case GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION: return "position";
+            case GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION: return "notifications";
+            case GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE: return "stockage";
+            case GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS: return "accès au stockage";
+            default: return "type " + p;
         }
     }
 
