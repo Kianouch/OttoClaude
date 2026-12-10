@@ -19,20 +19,23 @@ jobs:
           gradle-version: '9.6.0'
       - run: gradle assembleRelease --no-daemon
       - run: gradle -q :app:dependencies --configuration releaseRuntimeClasspath | grep -i geckoview | head -3 || true
+      - name: Lire le numéro de version
+        run: echo "APP_VERSION=$(grep -oP "def appVersion = '\K[^']+" app/build.gradle)" >> "$GITHUB_ENV"
       - run: cp app/build/outputs/apk/release/app-release.apk Claude-box.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Claude-box-apk
-          path: Claude-box.apk
+          path: Claude-box*.apk
       - name: Publier l'APK sur la branche apk
         run: |
-          ls -la Claude-box.apk
-          sha256sum Claude-box.apk > Claude-box.apk.sha256
-          mkdir out && split -b 90m -d Claude-box.apk out/Claude-box.apk.part && cp Claude-box.apk.sha256 out/
+          mv Claude-box.apk Claude-box-${APP_VERSION}.apk
+          ls -la Claude-box-${APP_VERSION}.apk
+          sha256sum Claude-box-${APP_VERSION}.apk > Claude-box.apk.sha256
+          mkdir out && split -b 90m -d Claude-box-${APP_VERSION}.apk out/Claude-box.apk.part && cp Claude-box.apk.sha256 out/
           cd out
           git init -q -b apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add .
-          git commit -q -m "APK ${GITHUB_SHA::7}"
+          git commit -q -m "APK ${APP_VERSION} (${GITHUB_SHA::7})"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" apk
