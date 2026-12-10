@@ -138,7 +138,11 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     .automaticFontSizeAdjustment(false)
                     .fontSizeFactor(FONT_SCALE)
                     .preferredColorScheme(colorSchemeFor(getResources().getConfiguration()))
+                    // Réglages internes du moteur (mode audio « média », voir GeckoPrefs).
+                    .configFilePath(GeckoPrefs.write(this, prefs))
                     .build();
+            DiagLog.add("Démarrage OttoClaude " + Updater.installedVersion(this) + ", mode audio "
+                    + (GeckoPrefs.mediaMode(prefs) ? "média" : "appel"));
             runtime = GeckoRuntime.create(getApplicationContext(), settings);
         } else {
             runtime.getSettings().setPreferredColorScheme(colorSchemeFor(getResources().getConfiguration()));
@@ -430,6 +434,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             return;
         }
         DiagLog.add("Bouton mode vocal : " + (voiceActive ? "arrêt" : "démarrage"));
+        if (!voiceActive) scheduleAutoUpload("Mode vocal lancé", 35_000);
         speaker.stop();
         try {
             port.postMessage(new JSONObject().put("type", "voice"));
@@ -475,6 +480,46 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     @Override
     public void onMicModeChanged(boolean raw) {
         sendMicMode(raw);
+    }
+
+    @Override
+    public void testPageAudio() {
+        if (port == null) {
+            toast("Claude n'est pas encore chargé");
+            return;
+        }
+        DiagLog.add("Test du son de la page : lancé (un bip doit sonner)");
+        try {
+            port.postMessage(new JSONObject().put("type", "selftest"));
+        } catch (JSONException ignored) {
+        }
+        toast("Test du son lancé : résultat dans le journal dans ~20 s");
+        scheduleAutoUpload("Test du son de la page", 22_000);
+    }
+
+    @Override
+    public void restartApp() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (i == null) {
+            toast("Ferme et rouvre OttoClaude pour appliquer le réglage");
+            return;
+        }
+        // Le moteur Firefox ne peut être recréé qu'au démarrage du processus : on relance l'appli
+        // (Android démarre un nouveau processus pour l'écran demandé) puis on arrête celui-ci.
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(i);
+        Runtime.getRuntime().exit(0);
+    }
+
+    /** Envoi automatique du journal sur GitHub (si un jeton est enregistré), après un essai. */
+    private String autoUploadReason = "";
+    private final Runnable autoUpload = () -> audioSetup.uploader().send(autoUploadReason, true, null);
+
+    private void scheduleAutoUpload(String reason, long delayMs) {
+        if (!audioSetup.uploader().hasToken()) return;
+        autoUploadReason = reason;
+        handler.removeCallbacks(autoUpload);
+        handler.postDelayed(autoUpload, delayMs);
     }
 
     private void sendMicMode(boolean raw) {

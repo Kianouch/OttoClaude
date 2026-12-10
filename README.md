@@ -63,6 +63,13 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 
 ## Historique des versions
 
+### 0.17
+- **Mode vocal : mode audio « média »** (nouveau réglage par défaut). Quand claude.ai ouvre le micro avec annulation d'écho, le moteur Firefox basculait le son sur le canal « appel ». Sur la box, ce canal fige l'horloge audio de la page : claude.ai la voyait bloquée (« suspended »), la remplaçait puis abandonnait (« Mode vocal déconnecté »). Désormais le son reste sur le canal musique et le micro sur l'entrée normale ; l'annulation d'écho est faite par le moteur. Réglable dans Raccourcis > Audio > Mode audio (redémarrage automatique de l'appli).
+- **Choix du micro retiré** : il ne pouvait pas marcher (le moteur Firefox ne voit qu'un micro, « Default audio input device », et Android n'appliquait ce choix qu'au canal « appel »). Un ancien choix enregistré est annulé au démarrage. Le micro par défaut est celui qui capte le mieux au test.
+- L'entrée « Type 28 » s'appelle maintenant **« Référence d'écho »** dans la liste des périphériques.
+- **Test du son de la page** (Raccourcis > Audio) : vérifie dans claude.ai que l'horloge audio avance (par défaut, 16 kHz, 24 kHz), joue un bip, puis teste micro + Web Audio comme le mode vocal. Résultat dans le journal.
+- **Journal de diagnostic** : envoi sur GitHub (bouton « Envoyer sur GitHub », et automatiquement 35 s après chaque lancement du mode vocal et après le test du son) dans un ticket du dépôt, avec un jeton GitHub saisi une fois dans l'appli (Raccourcis > Audio > Jeton GitHub). Identifiants retirés avant l'envoi. Bouton **Partager** aussi (Gmail ou autre). Journal porté à 200 lignes, avec les avertissements audio de claude.ai et l'état de l'horloge audio.
+
 ### 0.16
 - **Mode vocal** : le bouton de l'appli (et du volant) simule désormais un vrai toucher sur le bouton vocal du site, au lieu d'un clic en JavaScript. Firefox refusait de démarrer l'audio de la page sans vrai geste (journal : « Audio de la page : suspended » puis « closed »), et claude.ai affichait « Mode vocal déconnecté ».
 - **Journal de diagnostic** : position du toucher envoyé, et présence d'un geste utilisateur quand la page démarre son audio.

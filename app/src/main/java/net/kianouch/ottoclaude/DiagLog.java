@@ -5,9 +5,9 @@ import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.Locale;
 
-/** Journal de diagnostic en mémoire (60 dernières lignes), affiché dans Raccourcis > Audio. */
+/** Journal de diagnostic en mémoire (200 dernières lignes), affiché dans Raccourcis > Audio. */
 final class DiagLog {
-    private static final int MAX = 60;
+    private static final int MAX = 200;
     private static final ArrayDeque<String> LINES = new ArrayDeque<>();
 
     private DiagLog() {

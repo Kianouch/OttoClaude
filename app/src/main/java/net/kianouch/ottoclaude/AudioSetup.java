@@ -3,6 +3,7 @@ package net.kianouch.ottoclaude;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
@@ -19,10 +20,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Réglages audio de la voiture :
- * - mode micro « brut » (entrée micro normale, comme Waze/Maps) ou « voix d'appel » (annulation d'écho) ;
- * - périphérique audio utilisé en mode « voix d'appel » (Android ne permet ce choix que pour ce canal) ;
- * - test du micro : essaie chaque micro de la box avec plusieurs types d'entrée et montre lesquels captent.
+ * Réglages audio de la voiture (Raccourcis > Audio) :
+ * - mode audio du moteur : « média » (recommandé) ou « appel » (Firefox d'origine), voir {@link GeckoPrefs} ;
+ * - traitement du micro demandé par la page : écho + volume auto (recommandé) ou brut ;
+ * - test du son de la page claude.ai, test du micro, liste des périphériques ;
+ * - journal de diagnostic, avec envoi sur GitHub ou partage.
+ *
+ * L'ancien choix du « périphérique en mode voix d'appel » a été retiré : le moteur Firefox ne voit
+ * qu'un seul micro (« Default audio input device ») et Android n'applique ce choix qu'au canal
+ * « appel », que l'appli n'utilise plus. Le micro par défaut est aussi celui qui capte le mieux au test.
  */
 final class AudioSetup {
 
@@ -31,6 +37,12 @@ final class AudioSetup {
 
     interface Listener {
         void onMicModeChanged(boolean raw);
+
+        /** Lance le test du son dans la page claude.ai (résultat dans le journal). */
+        void testPageAudio();
+
+        /** Redémarre l'appli (nécessaire pour changer le mode audio du moteur). */
+        void restartApp();
     }
 
     private final Activity activity;
@@ -39,12 +51,18 @@ final class AudioSetup {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean testing;
+    private final DiagUploader uploader;
 
     AudioSetup(Activity activity, SharedPreferences prefs, Listener listener) {
         this.activity = activity;
         this.prefs = prefs;
         this.audio = (AudioManager) activity.getSystemService(Activity.AUDIO_SERVICE);
         this.listener = listener;
+        this.uploader = new DiagUploader(activity, prefs);
+    }
+
+    DiagUploader uploader() {
+        return uploader;
     }
 
     boolean rawMic() {
@@ -53,28 +71,17 @@ final class AudioSetup {
 
     // ------------------------------------------------------------------ périphérique en mode appel
 
-    /** Applique le périphérique choisi pour le canal « appel » (Android 12+). */
+    /**
+     * Annule un éventuel ancien choix de périphérique « appel » (versions 0.11 à 0.16) :
+     * forcé sur une entrée comme « Type 28 » (référence d'écho), il pouvait dérouter le son.
+     */
     void apply() {
-        if (Build.VERSION.SDK_INT < 31) return;
-        String wanted = prefs.getString(PREF_COMM_DEVICE, null);
-        if (wanted == null) {
-            audio.clearCommunicationDevice();
-            return;
-        }
-        for (AudioDeviceInfo d : audio.getAvailableCommunicationDevices()) {
-            if (key(d).equals(wanted)) {
-                audio.setCommunicationDevice(d);
-                return;
-            }
-        }
+        if (prefs.contains(PREF_COMM_DEVICE)) prefs.edit().remove(PREF_COMM_DEVICE).apply();
+        if (Build.VERSION.SDK_INT >= 31) audio.clearCommunicationDevice();
     }
 
     void release() {
         if (Build.VERSION.SDK_INT >= 31) audio.clearCommunicationDevice();
-    }
-
-    private static String key(AudioDeviceInfo d) {
-        return d.getType() + ":" + d.getProductName();
     }
 
     static String label(AudioDeviceInfo d) {
@@ -97,6 +104,7 @@ final class AudioSetup {
             case AudioDeviceInfo.TYPE_AUX_LINE: type = "Ligne auxiliaire"; break;
             case AudioDeviceInfo.TYPE_REMOTE_SUBMIX: type = "Mixage interne"; break;
             case AudioDeviceInfo.TYPE_FM_TUNER: type = "Tuner FM"; break;
+            case 28: type = "Référence d'écho"; break;   // TYPE_ECHO_REFERENCE (Android 12+)
             default: type = "Type " + d.getType(); break;
         }
         String name = d.getProductName() == null ? "" : d.getProductName().toString().trim();
@@ -106,30 +114,46 @@ final class AudioSetup {
     // ------------------------------------------------------------------ écran « Audio »
 
     void showDialog() {
-        String current = "Automatique";
-        if (Build.VERSION.SDK_INT >= 31 && prefs.getString(PREF_COMM_DEVICE, null) != null) {
-            AudioDeviceInfo d = audio.getCommunicationDevice();
-            if (d != null) current = label(d);
-        }
+        boolean media = GeckoPrefs.mediaMode(prefs);
         String[] items = {
-                "Mode micro : " + (rawMic() ? "brut (expérimental)" : "voix d'appel (recommandé)") + "  → changer",
-                "Périphérique en mode « voix d'appel » : " + current,
+                "Mode audio : " + (media ? "média (recommandé)" : "appel (Firefox d'origine)") + "  → changer",
+                "Traitement du micro : " + (rawMic() ? "brut" : "écho + volume auto (recommandé)") + "  → changer",
+                "🔊 Tester le son de la page claude.ai",
                 "🎤 Tester le micro (parle pendant ~15 s)",
                 "📋 Voir les périphériques audio de la box",
-                "🩺 Journal de diagnostic (mode vocal, connexions)"
+                "🩺 Journal de diagnostic (mode vocal, connexions)",
+                "🔑 Jeton GitHub pour l'envoi du journal : " + (uploader.hasToken() ? "enregistré" : "absent")
         };
         new AlertDialog.Builder(activity)
                 .setTitle("Audio")
                 .setItems(items, (dlg, which) -> {
                     switch (which) {
-                        case 0: toggleMicMode(); break;
-                        case 1: chooseCommDevice(); break;
-                        case 2: runMicTest(); break;
-                        case 3: showDevices(); break;
-                        default: showDiag(); break;
+                        case 0: toggleAudioMode(); break;
+                        case 1: toggleMicMode(); break;
+                        case 2: listener.testPageAudio(); break;
+                        case 3: runMicTest(); break;
+                        case 4: showDevices(); break;
+                        case 5: showDiag(); break;
+                        default: askToken(); break;
                     }
                 })
                 .setNegativeButton("Fermer", null)
+                .show();
+    }
+
+    private void toggleAudioMode() {
+        boolean media = !GeckoPrefs.mediaMode(prefs);
+        prefs.edit().putBoolean(GeckoPrefs.PREF_AUDIO_MEDIA, media).commit();
+        new AlertDialog.Builder(activity)
+                .setTitle(media ? "Mode audio « média »" : "Mode audio « appel »")
+                .setMessage((media
+                        ? "Le son de claude.ai reste sur le canal musique et le micro sur l'entrée normale. "
+                        + "C'est le réglage recommandé pour la box."
+                        : "Comportement d'origine de Firefox : canal « appel » dès que le micro est ouvert. "
+                        + "Utile seulement pour comparer.")
+                        + "\n\nL'appli doit redémarrer pour l'appliquer.")
+                .setPositiveButton("Redémarrer", (d, w) -> listener.restartApp())
+                .setNegativeButton("Plus tard", null)
                 .show();
     }
 
@@ -138,40 +162,76 @@ final class AudioSetup {
         prefs.edit().putBoolean(PREF_RAW_MIC_V2, raw).apply();
         listener.onMicModeChanged(raw);
         Toast.makeText(activity, raw
-                ? "Micro brut : relance le mode vocal pour l'appliquer"
-                : "Micro « voix d'appel » : relance le mode vocal pour l'appliquer", Toast.LENGTH_LONG).show();
+                ? "Micro brut : sans annulation d'écho ni volume auto"
+                : "Micro avec annulation d'écho et volume auto", Toast.LENGTH_LONG).show();
     }
 
-    private void chooseCommDevice() {
-        if (Build.VERSION.SDK_INT < 31) {
-            Toast.makeText(activity, "Choix impossible : Android 12 ou plus requis", Toast.LENGTH_LONG).show();
-            return;
-        }
-        List<AudioDeviceInfo> devices = audio.getAvailableCommunicationDevices();
-        List<String> names = new ArrayList<>();
-        names.add("Automatique (choix d'Android)");
-        for (AudioDeviceInfo d : devices) names.add(label(d));
+    // ------------------------------------------------------------------ jeton GitHub
+
+    void askToken() {
+        android.widget.EditText input = new android.widget.EditText(activity);
+        input.setSingleLine(true);
+        input.setHint("github_pat_…");
+        input.setText(prefs.getString(DiagUploader.PREF_TOKEN, ""));
         new AlertDialog.Builder(activity)
-                .setTitle("Entrée et sortie en mode « voix d'appel »")
-                .setItems(names.toArray(new String[0]), (dlg, which) -> {
-                    if (which == 0) prefs.edit().remove(PREF_COMM_DEVICE).apply();
-                    else prefs.edit().putString(PREF_COMM_DEVICE, key(devices.get(which - 1))).apply();
-                    apply();
-                    if (rawMic()) {
-                        Toast.makeText(activity, "Ce choix ne s'applique qu'au mode micro « voix d'appel »",
-                                Toast.LENGTH_LONG).show();
+                .setTitle("Jeton GitHub (envoi du journal)")
+                .setMessage("1. « Créer un jeton » ouvre GitHub dans Firefox, déjà rempli (droit : tickets en écriture).\n"
+                        + "2. Dans « Repository access », choisis « Only select repositories » puis OttoClaude.\n"
+                        + "3. Génère le jeton, copie-le, reviens ici et colle-le (appui long dans le champ).\n\n"
+                        + "Le jeton reste dans l'appli, jamais dans le dépôt.")
+                .setView(input)
+                .setPositiveButton("Enregistrer", (d, w) -> {
+                    uploader.setToken(input.getText().toString());
+                    if (uploader.hasToken()) {
+                        DiagLog.add("Jeton GitHub enregistré");
+                        uploader.send("Test du jeton", false, this::toastResult);
                     }
                 })
+                .setNeutralButton("Créer un jeton", (d, w) -> {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse(DiagUploader.TOKEN_PAGE)));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        Toast.makeText(activity, "Aucun navigateur pour ouvrir GitHub", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Effacer", (d, w) -> {
+                    uploader.setToken("");
+                    Toast.makeText(activity, "Jeton effacé", Toast.LENGTH_SHORT).show();
+                })
                 .show();
+    }
+
+    private void toastResult(boolean ok, String message) {
+        Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
     }
 
     private void showDiag() {
         new AlertDialog.Builder(activity)
                 .setTitle("Journal de diagnostic")
                 .setMessage(DiagLog.dump())
-                .setPositiveButton("OK", null)
+                .setPositiveButton("Envoyer sur GitHub", (d, w) -> {
+                    if (uploader.hasToken()) uploader.send("Envoi manuel", false, this::toastResult);
+                    else askToken();
+                })
                 .setNeutralButton("Vider", (d, w) -> DiagLog.clear())
+                .setNegativeButton("Partager", (d, w) -> shareDiag())
                 .show();
+    }
+
+    /** Envoie le journal par le menu de partage d'Android (par exemple Gmail, à soi-même). */
+    private void shareDiag() {
+        String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.FRANCE)
+                .format(new java.util.Date());
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "Journal OttoClaude " + when)
+                .putExtra(Intent.EXTRA_TEXT, DiagLog.dump());
+        try {
+            activity.startActivity(Intent.createChooser(send, "Envoyer le journal"));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(activity, "Aucune appli pour partager le journal", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showDevices() {
