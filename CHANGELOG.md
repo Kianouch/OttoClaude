@@ -1,5 +1,9 @@
 # Versions
 
+## 0.16
+- **Mode vocal** : le bouton de l'appli (et du volant) simule désormais un vrai toucher sur le bouton vocal du site, au lieu d'un clic en JavaScript. Firefox refusait de démarrer l'audio de la page sans vrai geste (journal : « Audio de la page : suspended » puis « closed »), et claude.ai affichait « Mode vocal déconnecté ».
+- **Journal de diagnostic** : position du toucher envoyé, et présence d'un geste utilisateur quand la page démarre son audio.
+
 ## 0.15
 - **Mode vocal** : la lecture automatique du son est autorisée pour claude.ai. Le moteur Firefox la bloquait par défaut, ce qui peut empêcher la voix de Claude de démarrer, surtout quand le mode vocal est lancé par le bouton de l'appli ou du volant.
 - **Journal de diagnostic** enrichi : état de la connexion temps réel (WebRTC), état de l'audio de la page, lecture du son, bouton du site réellement cliqué, autorisations demandées par la page.

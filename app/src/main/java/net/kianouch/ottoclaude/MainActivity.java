@@ -18,7 +18,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Base64;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.EditText;
@@ -94,6 +97,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     static volatile MainActivity current;
 
     private GeckoSession session;
+    private GeckoView geckoView;
     private boolean canGoBack;
     private boolean pageLoaded;
     private String pendingUrl;
@@ -150,6 +154,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         FrameLayout root = new FrameLayout(this);
         GeckoView view = new GeckoView(this);
         view.setSession(session);
+        geckoView = view;
         root.addView(view, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(makeButtonColumn(), new FrameLayout.LayoutParams(
@@ -434,6 +439,32 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         if (voiceActive) showOnDashboard("Claude écoute…", 15_000);
     }
 
+    /**
+     * Vrai toucher sur la page (appui puis relâché), aux coordonnées en pixels de l'écran de la vue.
+     * Contrairement à un clic simulé en JavaScript, Firefox le compte comme un geste de l'utilisateur :
+     * la page a alors le droit de démarrer son audio (sinon le mode vocal reste « suspended »).
+     */
+    private void tapPage(float x, float y) {
+        if (geckoView == null) return;
+        if (x < 0 || y < 0 || x > geckoView.getWidth() || y > geckoView.getHeight()) {
+            DiagLog.add("Toucher hors de l'écran (" + (int) x + ", " + (int) y + ")");
+            return;
+        }
+        long down = SystemClock.uptimeMillis();
+        MotionEvent ev = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0);
+        ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        geckoView.dispatchTouchEvent(ev);
+        ev.recycle();
+        final float fx = x, fy = y;
+        handler.postDelayed(() -> {
+            MotionEvent up = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, fx, fy, 0);
+            up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            geckoView.dispatchTouchEvent(up);
+            up.recycle();
+        }, 60);
+        DiagLog.add("Toucher envoyé au bouton du site (" + (int) x + ", " + (int) y + ")");
+    }
+
     /** Mode vocal de claude.ai : la musique est en pause tant qu'il est actif. */
     private void setVoiceActive(boolean on) {
         voiceActive = on;
@@ -659,6 +690,10 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                 if (shouldSpeak()) speaker.speak(msg.optString("full", msg.optString("text")));
                 break;
             case "voice":
+                if (msg.has("x") && msg.has("y")) {
+                    double dpr = msg.optDouble("dpr", 1);
+                    tapPage((float) (msg.optDouble("x") * dpr), (float) (msg.optDouble("y") * dpr));
+                }
                 if (!msg.optBoolean("found")) {
                     setVoiceActive(false);
                     hideDashboard();

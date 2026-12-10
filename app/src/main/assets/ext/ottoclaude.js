@@ -67,6 +67,9 @@
       const origResume = AC.prototype.resume;
       exportFunction(function () {
         const ctx = this;
+        try {
+          diag("Audio : reprise demandée (geste actif : " + navigator.userActivation.isActive + ")");
+        } catch (e) { /* ignore */ }
         setTimeout(() => { try { diag("Audio de la page : " + ctx.state); } catch (e) { /* ignore */ } }, 1000);
         return origResume.apply(this, arguments);
       }, AC.prototype, { defineAs: "resume" });
@@ -182,10 +185,30 @@
       return;
     }
     if (msg && msg.type === "voice") {
+      // Un clic simulé (b.click()) ne compte pas comme un geste de l'utilisateur : Firefox refuse
+      // alors de démarrer l'audio de la page (« suspended »). On envoie donc la position du bouton
+      // à l'appli, qui simule un vrai toucher sur l'écran. Repli sur le clic si la position est inconnue.
       const b = findVoiceButton();
-      if (b) b.click();
-      if (b) diag("Bouton du site cliqué : « " + b.getAttribute("aria-label") + " »");
-      port.postMessage({ type: "voice", found: !!b });
+      const out = { type: "voice", found: !!b };
+      if (b) {
+        const r = b.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const scale = vv ? vv.scale : 1;
+        const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+        const x = (r.left + r.width / 2 - ox) * scale, y = (r.top + r.height / 2 - oy) * scale;
+        const visible = r.width > 0 && r.height > 0 && x >= 0 && y >= 0
+            && x <= (vv ? vv.width * scale : innerWidth) && y <= (vv ? vv.height * scale : innerHeight);
+        if (visible) {
+          out.x = x;
+          out.y = y;
+          out.dpr = window.devicePixelRatio || 1;
+          diag("Bouton du site touché : « " + b.getAttribute("aria-label") + " »");
+        } else {
+          b.click();
+          diag("Bouton du site cliqué (hors écran) : « " + b.getAttribute("aria-label") + " »");
+        }
+      }
+      port.postMessage(out);
     }
   });
 
