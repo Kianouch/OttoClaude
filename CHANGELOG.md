@@ -1,5 +1,15 @@
 # Versions
 
+## 0.4
+- Page « La Captur est dans un tunnel » quand le réseau manque, avec nouvel essai automatique toutes les 5 s.
+- Rouvre la dernière conversation au lancement (au lieu d'en créer une nouvelle).
+- Texte agrandi (x1,15) pour la lecture en voiture.
+- « Partager vers Claude » : un texte ou un lien partagé depuis une autre appli ouvre une nouvelle conversation pré-remplie.
+- Tableau de bord : une version courte de chaque réponse est publiée comme « titre en cours » pendant 30 s.
+- Thème clair / sombre de claude.ai calé sur le mode jour / nuit d'Android.
+- Bouton rond « mode vocal » sur le bord droit, qui déclenche le mode vocal de claude.ai.
+- Petit module interne (extension GeckoView) limité à claude.ai pour faire le pont avec l'appli.
+
 ## 0.3
 - Seul claude.ai s'ouvre dans l'appli, en HTTPS uniquement.
 - Tous les autres liens partent dans Firefox, ou à défaut dans le navigateur par défaut.
