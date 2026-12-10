@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "Claude box",
+  "version": "0.4",
+  "description": "Pont entre claude.ai et l'appli Claude box (URL courante, réponse courte, bouton mode vocal).",
+  "browser_specific_settings": { "gecko": { "id": "claudebox@kianouch.net" } },
+  "content_scripts": [
+    { "matches": ["https://claude.ai/*"], "js": ["claudebox.js"], "run_at": "document_idle" }
+  ],
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"]
+}
