@@ -63,6 +63,11 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 
 ## Historique des versions
 
+### 0.18
+- **Mode vocal : vraie cause trouvée et corrigée.** Le diagnostic ajouté en 0.15 remplaçait quelques fonctions de la page (reprise de l'audio, WebRTC, console) et appelait l'original d'une façon que Firefox interdit entre l'extension et la page (« Permission denied to access property "length" »). Résultat : l'audio de claude.ai ne pouvait jamais démarrer (« suspended »), le mode vocal échouait au lancement (« VoiceSession Failed to start ») puis affichait « Mode vocal déconnecté », et la dictée pouvait échouer aussi. Les fonctions d'origine sont maintenant appelées correctement.
+- **Son : retour au comportement d'origine de Firefox** par défaut (la 0.17 changeait aussi l'entrée du micro, et la box a redémarré une fois juste après). Option expérimentale dans Raccourcis > Audio > Sortie du son : « musique », qui ne change que la sortie, pas le micro.
+- **Journal conservé** dans un fichier de l'appli : il survit à un plantage ou à un redémarrage de la box, et s'il n'avait pas encore été envoyé, il part sur GitHub 20 s après le démarrage suivant.
+
 ### 0.17
 - **Mode vocal : mode audio « média »** (nouveau réglage par défaut). Quand claude.ai ouvre le micro avec annulation d'écho, le moteur Firefox basculait le son sur le canal « appel ». Sur la box, ce canal fige l'horloge audio de la page : claude.ai la voyait bloquée (« suspended »), la remplaçait puis abandonnait (« Mode vocal déconnecté »). Désormais le son reste sur le canal musique et le micro sur l'entrée normale ; l'annulation d'écho est faite par le moteur. Réglable dans Raccourcis > Audio > Mode audio (redémarrage automatique de l'appli).
 - **Choix du micro retiré** : il ne pouvait pas marcher (le moteur Firefox ne voit qu'un micro, « Default audio input device », et Android n'appliquait ce choix qu'au canal « appel »). Un ancien choix enregistré est annulé au démarrage. Le micro par défaut est celui qui capte le mieux au test.

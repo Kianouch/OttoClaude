@@ -30,6 +30,7 @@ final class DiagUploader {
 
     static final String PREF_TOKEN = "gh_diag_token";
     private static final String PREF_ISSUE = "gh_diag_issue";
+    static final String PREF_LAST_LINE = "gh_diag_last_line";   // dernière ligne déjà envoyée
     private static final String API = "https://api.github.com/repos/" + Updater.REPO;
     static final String TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new"
             + "?name=OttoClaude+journal&description=Envoi%20du%20journal%20de%20diagnostic&issues=write";
@@ -100,6 +101,7 @@ final class DiagUploader {
             final boolean fok = ok;
             final String fmsg = msg;
             DiagLog.add(fmsg);
+            if (fok) prefs.edit().putString(PREF_LAST_LINE, DiagLog.lastLine()).apply();
             if (result != null) main.post(() -> result.done(fok, fmsg));
         }).start();
     }

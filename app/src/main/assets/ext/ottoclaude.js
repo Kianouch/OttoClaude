@@ -36,6 +36,11 @@
 
   // --- 0 bis. Diagnostic du mode vocal : connexion temps réel (WebRTC) et lecture du son ---
   // Uniquement des états techniques (connexion, lecture), jamais le contenu.
+  // IMPORTANT : dans les fonctions remplacées, toujours appeler l'original avec
+  // Reflect.apply(orig, this, arguments). Avec orig.apply(this, arguments), c'est le apply de la
+  // PAGE qui lit « arguments » (objet du script de l'extension) : Firefox l'interdit
+  // (« Permission denied to access property "length" »), l'appel échoue et la page casse.
+  // C'est ce qui empêchait AudioContext.resume() de marcher en 0.15-0.17 (mode vocal « déconnecté »).
   function diag(text) { try { port.postMessage({ type: "diag", text: text }); } catch (e) { /* ignore */ } }
   try {
     const PC = window.wrappedJSObject.RTCPeerConnection;
@@ -52,7 +57,7 @@
         const orig = PC.prototype[name];
         exportFunction(function () {
           try { watch(this); } catch (e) { /* ignore */ }
-          return orig.apply(this, arguments);
+          return Reflect.apply(orig, this, arguments);
         }, PC.prototype, { defineAs: name });
       });
     } else {
@@ -78,7 +83,7 @@
             diag("Audio de la page : " + ctx.state + " (" + ctx.sampleRate + " Hz, horloge " + (dt > 0.2 ? "qui avance" : "bloquée") + ")");
           } catch (e) { /* ignore */ }
         }, 1000);
-        return origResume.apply(this, arguments);
+        return Reflect.apply(origResume, this, arguments);
       }, AC.prototype, { defineAs: "resume" });
     }
   } catch (e) {
@@ -105,7 +110,7 @@
             diag("Console " + level + " : " + text);
           }
         } catch (e) { /* ignore */ }
-        return orig.apply(this, arguments);
+        return Reflect.apply(orig, this, arguments);
       }, pc, { defineAs: level });
     });
   } catch (e) {
