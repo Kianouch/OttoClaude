@@ -51,7 +51,7 @@ import java.util.List;
  * - Seul claude.ai s'ouvre dans l'appli, en HTTPS ; les cartes partent dans Waze, le reste dans Firefox.
  * - Micro accordé à claude.ai uniquement, caméra jamais.
  * - Lecture des réponses à voix haute, musique baissée ou mise en pause pendant que Claude parle.
- * - Mode conduite (vitesse GPS) : texte et boutons plus grands, lecture à voix haute automatique.
+ * - Mode conduite (vitesse GPS) : texte et boutons plus grands (la lecture reste sur le bouton 🔊).
  * - Raccourcis (questions toutes prêtes, contexte voiture, maison), page « tunnel » avec question en attente.
  * - Tableau de bord : « Claude écoute / réfléchit » puis la réponse courte ; boutons du volant.
  * - Mise à jour intégrée depuis les releases GitHub (voir Updater).
@@ -380,7 +380,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
 
     private boolean shouldSpeak() {
         if (voiceActive) return false;                 // claude.ai parle déjà lui-même
-        return driving.isDriving() ? !drivingMuted : ttsEnabled;
+        return ttsEnabled;                             // uniquement si activé avec le bouton 🔊
     }
 
     private void toggleTts() {
@@ -388,19 +388,15 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             speaker.stop();
             return;
         }
-        if (driving.isDriving()) {
-            drivingMuted = !drivingMuted;
-        } else {
-            ttsEnabled = !ttsEnabled;
-            prefs.edit().putBoolean(PREF_TTS, ttsEnabled).apply();
-        }
+        ttsEnabled = !ttsEnabled;
+        prefs.edit().putBoolean(PREF_TTS, ttsEnabled).apply();
         refreshTtsIcon();
         toast(shouldSpeak() ? "Lecture des réponses à voix haute : activée" : "Lecture à voix haute : coupée");
     }
 
     /** Icône du haut-parleur : allumée si les réponses sont lues automatiquement. */
     private void refreshTtsIcon() {
-        boolean on = (driving != null && driving.isDriving()) ? !drivingMuted : ttsEnabled;
+        boolean on = ttsEnabled;
         btnTts.setImageResource(on ? R.drawable.ic_speaker : R.drawable.ic_speaker_off);
     }
 
@@ -455,8 +451,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         runtime.getSettings().setFontSizeFactor(isDriving ? FONT_SCALE_DRIVING : FONT_SCALE);
         applyButtonSizes(isDriving);
         refreshTtsIcon();
-        toast(isDriving ? "Mode conduite : texte agrandi, réponses lues à voix haute"
-                : "Mode conduite terminé");
+        toast(isDriving ? "Mode conduite : texte et boutons agrandis" : "Mode conduite terminé");
     }
 
     // ------------------------------------------------------------------ raccourcis

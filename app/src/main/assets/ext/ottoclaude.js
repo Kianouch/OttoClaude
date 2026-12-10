@@ -8,11 +8,12 @@
   // Si la page demande un traitement audio (annulation d'écho, réduction de bruit, gain auto),
   // le moteur ouvre le micro en mode « voix d'appel », qui ne capte rien sur certaines box.
   // On coupe ces traitements pour qu'il ouvre une entrée micro normale (comme Waze ou Maps).
-  let rawMic = true;   // réglable dans l'appli (Raccourcis > Micro)
+  let rawMic = false;  // désactivé par défaut ; réglable dans l'appli (Raccourcis > Audio)
   try {
     const pageMD = window.wrappedJSObject.navigator.mediaDevices;
     const originalGUM = pageMD.getUserMedia;
     const patched = function (constraints) {
+      if (!rawMic) return originalGUM.call(pageMD, constraints);
       let c = {};
       try {
         const src = constraints && constraints.wrappedJSObject ? constraints.wrappedJSObject : constraints;

@@ -1,5 +1,9 @@
 # Versions
 
+## 0.12
+- Le mode conduite **ne lit plus les réponses tout seul** : la lecture à voix haute n'a lieu que si le bouton 🔊 est activé.
+- Micro : retour au mode « voix d'appel » par défaut (c'est l'entrée qui capte le mieux sur la box d'après le test) ; le mode « brut » reste disponible dans Audio, en expérimental.
+
 ## 0.11
 - **Micro brut** (par défaut) : le mode vocal ouvre une entrée micro normale, comme Waze ou Maps, au lieu du mode « voix d'appel » avec annulation d'écho qui ne captait rien sur la box.
 - **Écran Audio** (Raccourcis > Audio) : mode micro brut / voix d'appel, choix du périphérique d'entrée et de sortie pour le mode « voix d'appel », liste des périphériques de la box.

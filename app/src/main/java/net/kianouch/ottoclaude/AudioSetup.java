@@ -26,7 +26,7 @@ import java.util.List;
  */
 final class AudioSetup {
 
-    static final String PREF_RAW_MIC = "mic_raw";
+    static final String PREF_RAW_MIC_V2 = "mic_raw_v2";   // nouvelle clé : désactivé par défaut depuis 0.12
     private static final String PREF_COMM_DEVICE = "comm_device";   // « type:nom », ou absent = automatique
 
     interface Listener {
@@ -48,7 +48,7 @@ final class AudioSetup {
     }
 
     boolean rawMic() {
-        return prefs.getBoolean(PREF_RAW_MIC, true);
+        return prefs.getBoolean(PREF_RAW_MIC_V2, false);
     }
 
     // ------------------------------------------------------------------ périphérique en mode appel
@@ -112,7 +112,7 @@ final class AudioSetup {
             if (d != null) current = label(d);
         }
         String[] items = {
-                "Mode micro : " + (rawMic() ? "brut (recommandé)" : "voix d'appel") + "  → changer",
+                "Mode micro : " + (rawMic() ? "brut (expérimental)" : "voix d'appel (recommandé)") + "  → changer",
                 "Périphérique en mode « voix d'appel » : " + current,
                 "🎤 Tester le micro (parle pendant ~15 s)",
                 "📋 Voir les périphériques audio de la box"
@@ -133,7 +133,7 @@ final class AudioSetup {
 
     private void toggleMicMode() {
         boolean raw = !rawMic();
-        prefs.edit().putBoolean(PREF_RAW_MIC, raw).apply();
+        prefs.edit().putBoolean(PREF_RAW_MIC_V2, raw).apply();
         listener.onMicModeChanged(raw);
         Toast.makeText(activity, raw
                 ? "Micro brut : relance le mode vocal pour l'appliquer"

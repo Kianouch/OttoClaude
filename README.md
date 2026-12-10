@@ -41,7 +41,7 @@ Boutons sur le bord droit, de haut en bas :
 | 🔊 Haut-parleur | Lecture auto des réponses oui/non (pendant une lecture : stop) | — |
 | 🎙️ Mode vocal (orange) | Lance/arrête le mode vocal de claude.ai, musique en pause | Vérifier les mises à jour |
 
-- **Mode conduite** automatique au-delà de 15 km/h : texte plus grand, réponses lues.
+- **Mode conduite** automatique au-delà de 15 km/h : texte et boutons plus grands (lecture seulement via 🔊).
 - **Hors réseau** : page « tunnel », nouvel essai toutes les 5 s, question en attente envoyée au retour du réseau.
 - **Tableau de bord** : « écoute », « réfléchit », puis la réponse courte ; touches piste suivante/précédente du volant = mode vocal.
 - **Liens** : cartes → Waze, le reste → Firefox ; seul claude.ai reste dans l'appli.
@@ -62,6 +62,10 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 (action `net.kianouch.ottoclaude.ANNOUNCE`, extras `text` et `ts`). Une alerte de plus de 10 min est ignorée.
 
 ## Historique des versions
+
+### 0.12
+- Le mode conduite **ne lit plus les réponses tout seul** : la lecture à voix haute n'a lieu que si le bouton 🔊 est activé.
+- Micro : retour au mode « voix d'appel » par défaut (c'est l'entrée qui capte le mieux sur la box d'après le test) ; le mode « brut » reste disponible dans Audio, en expérimental.
 
 ### 0.11
 - **Micro brut** (par défaut) : le mode vocal ouvre une entrée micro normale, comme Waze ou Maps, au lieu du mode « voix d'appel » avec annulation d'écho qui ne captait rien sur la box.
