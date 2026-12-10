@@ -1,5 +1,11 @@
 # Versions
 
+## 0.6
+- Mise à jour intégrée : au lancement (une fois par jour), l'appli regarde la dernière release GitHub et propose de l'installer.
+- Appui long sur le bouton rond : vérifier les mises à jour tout de suite.
+- Chaque version compilée est publiée comme release GitHub (v0.6, v0.7…) avec son APK et son empreinte SHA-256.
+- Android n'installe une mise à jour que si elle est signée avec la même clé : une APK piégée serait refusée.
+
 ## 0.5
 - Nouvelle clé de signature, gardée hors du dépôt (Secrets GitHub) : le dépôt peut devenir public.
 - Aucun mot de passe dans le code.

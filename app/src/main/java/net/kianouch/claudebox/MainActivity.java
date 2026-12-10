@@ -48,6 +48,7 @@ import java.util.List;
  * - Thème clair/sombre calé sur le mode jour/nuit d'Android.
  * - Rouvre la dernière conversation, accepte les partages, page « tunnel » hors réseau.
  * - Publie une version courte de chaque réponse comme « titre en cours » (tableau de bord).
+ * - Mise à jour intégrée depuis les releases GitHub (voir Updater).
  */
 public class MainActivity extends Activity {
 
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     private boolean pageLoaded;
     private String pendingUrl;
 
+    private Updater updater;
     private WebExtension.Port port;
     private MediaSession dashboard;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -135,6 +137,10 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_ANDROID_PERMS);
         }
+
+        // Mise à jour intégrée : vérification discrète une fois par jour (appui long sur le bouton rond = tout de suite).
+        updater = new Updater(this);
+        updater.checkDaily(getSharedPreferences(PREFS, MODE_PRIVATE));
     }
 
     private void loadPending() {
@@ -246,6 +252,10 @@ public class MainActivity extends Activity {
                 port.postMessage(new JSONObject().put("type", "voice"));
             } catch (JSONException ignored) {
             }
+        });
+        b.setOnLongClickListener(v -> {
+            updater.check(true);
+            return true;
         });
         return b;
     }

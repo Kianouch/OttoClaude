@@ -51,3 +51,17 @@ jobs:
           git add .
           git commit -q -m "APK ${APP_VERSION} (${GITHUB_SHA::7})"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" apk
+      - name: Publier la release GitHub (mise à jour intégrée)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${APP_VERSION}"
+          APK="Claude-box-${APP_VERSION}.apk"
+          awk -v v="## ${APP_VERSION}" '$0==v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
+          printf '\nSHA-256 : `%s`\n' "$(sha256sum "$APK" | cut -d' ' -f1)" >> notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" "$APK" --title "Claude-box ${APP_VERSION}" --notes-file notes.md --target "$GITHUB_SHA"
+          fi

@@ -1,13 +1,26 @@
 # Claude pour la box Ottocast
 
-Petite appli Android qui ouvre claude.ai en plein écran, avec le micro autorisé.
-Elle embarque GeckoView (moteur de Firefox) : elle ne dépend pas de la WebView système de la box, trop ancienne pour claude.ai.
-Seul claude.ai s'ouvre dans l'appli, et uniquement en HTTPS.
+Appli Android qui ouvre claude.ai en plein écran sur la box Ottocast P3 Pro d'une Renault Captur, avec le micro et le mode vocal.
 
-- Compilation automatique par GitHub Actions à chaque envoi : onglet Actions, puis l'artefact « Claude-box-apk ».
-- Connexion : utiliser « Continuer avec l'e-mail » (Google bloque souvent la connexion Google dans les navigateurs intégrés aux applis).
-- Les liens hors claude.ai s'ouvrent dans Firefox, ou à défaut dans le navigateur par défaut.
-- La clé de signature n'est pas dans le dépôt : elle est fournie par les Secrets GitHub (voir ci-dessous).
+## Pourquoi ce projet
+
+Le but : discuter avec Claude directement sur l'écran de la voiture. Aucune solution existante ne marchait :
+
+- **L'appli Claude officielle** boucle à la connexion : la box n'est pas certifiée Play Protect par Google.
+- **Chrome** affiche bien claude.ai, mais ne propose pas d'« installer » le site comme une appli (le lanceur Ottocast ne le permet pas), et la demande de micro est bloquée.
+- **Les « web apps » (Native Alpha, Hermit)** affichent le site mais ne transmettent pas le micro.
+- **Une première version maison (0.1)** utilisait le moteur web d'Android de la box : claude.ai l'a refusé, trop ancien.
+
+D'où cette appli : elle embarque son propre moteur à jour (GeckoView, celui de Firefox), ne dépend de rien sur la box, et est taillée pour la voiture.
+
+## En bref
+
+- **Seul claude.ai** s'ouvre dans l'appli, en HTTPS uniquement ; les autres liens partent dans Firefox (sinon le navigateur par défaut).
+- **Micro** accordé à claude.ai seulement, caméra jamais.
+- **Connexion** : « Continuer avec l'e-mail » (Google bloque souvent sa connexion dans les navigateurs intégrés aux applis).
+- **Mises à jour** : proposées dans l'appli depuis les [releases](https://github.com/Kianouch/claude-box-webapp/releases) ; appui long sur le bouton rond pour vérifier.
+- **Compilation** automatique par GitHub Actions à chaque envoi sur `main`.
+- **Clé de signature** hors du dépôt, fournie par les Secrets GitHub (voir ci-dessous).
 
 ## Clé de signature
 
@@ -15,15 +28,22 @@ La compilation lit quatre Secrets du dépôt (Settings > Secrets and variables >
 `KEYSTORE_BASE64` (le fichier .jks encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 Sans eux, la compilation s'arrête avec « Secret KEYSTORE_BASE64 manquant ».
 
-## Fonctions (0.4)
+## Fonctions
 - Hors réseau : page « tunnel » avec nouvel essai toutes les 5 s.
 - Rouvre la dernière conversation ; « Partager vers Claude » depuis les autres applis.
 - Version courte de chaque réponse publiée comme titre en cours (affichage tableau de bord via la box).
 - Thème clair/sombre suivant le mode nuit d'Android ; texte agrandi.
-- Bouton « mode vocal » sur le bord droit.
+- Bouton « mode vocal » sur le bord droit (appui long : vérifier les mises à jour).
+- Mise à jour intégrée depuis les releases GitHub.
 - Numéro de version : `appVersion` dans `app/build.gradle` ; historique dans `CHANGELOG.md`.
 
 ## Historique des versions
+
+### 0.6
+- Mise à jour intégrée : au lancement (une fois par jour), l'appli regarde la dernière release GitHub et propose de l'installer.
+- Appui long sur le bouton rond : vérifier les mises à jour tout de suite.
+- Chaque version compilée est publiée comme release GitHub (v0.6, v0.7…) avec son APK et son empreinte SHA-256.
+- Android n'installe une mise à jour que si elle est signée avec la même clé : une APK piégée serait refusée.
 
 ### 0.5
 - Nouvelle clé de signature, gardée hors du dépôt (Secrets GitHub) : le dépôt peut devenir public.
