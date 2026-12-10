@@ -25,8 +25,8 @@ import java.util.List;
  * Claude en plein écran pour la box Ottocast.
  * Le moteur web (GeckoView, celui de Firefox) est embarqué dans l'appli :
  * il ne dépend pas de la WebView, trop ancienne, de la box.
- * - Seul claude.ai (et l'authentification Anthropic) s'ouvre dans l'appli, et uniquement en HTTPS.
- * - Tous les autres liens partent dans le navigateur par défaut.
+ * - Seul claude.ai s'ouvre dans l'appli, et uniquement en HTTPS.
+ * - Tous les autres liens partent dans Firefox, ou à défaut dans le navigateur par défaut.
  * - Le micro est accordé à claude.ai, et à rien d'autre.
  */
 public class MainActivity extends Activity {
@@ -34,6 +34,10 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://claude.ai/new";
     private static final int REQ_ANDROID_PERMS = 1;
     private static final int REQ_FILE = 2;
+
+    private static final String[] FIREFOX_PACKAGES = {
+            "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus"
+    };
 
     private static GeckoRuntime runtime;
 
@@ -74,15 +78,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** claude.ai et l'authentification Anthropic restent dans l'appli, en HTTPS seulement. */
+    /** Seul claude.ai reste dans l'appli (en HTTPS seulement). Tout le reste part dans le navigateur. */
     private static boolean isInternal(Uri uri) {
         String host = uri.getHost();
         if (host == null) return false;
         host = host.toLowerCase();
-        return host.equals("claude.ai") || host.endsWith(".claude.ai")
-                || host.equals("claude.com") || host.endsWith(".claude.com")
-                || host.equals("anthropic.com") || host.endsWith(".anthropic.com")
-                || host.equals("challenges.cloudflare.com");
+        return host.equals("claude.ai") || host.endsWith(".claude.ai");
     }
 
     private static boolean isClaudeOrigin(String url) {
@@ -92,7 +93,20 @@ public class MainActivity extends Activity {
                 && (host.equals("claude.ai") || host.endsWith(".claude.ai"));
     }
 
+    /** Ouvre le lien dans Firefox s'il est installé, sinon dans le navigateur par défaut. */
     private void openExternally(Uri uri) {
+        for (String pkg : FIREFOX_PACKAGES) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, uri);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                i.setPackage(pkg);
+                startActivity(i);
+                return;
+            } catch (ActivityNotFoundException ignored) {
+                // Cette édition de Firefox n'est pas installée : on essaie la suivante.
+            }
+        }
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, uri);
             i.addCategory(Intent.CATEGORY_BROWSABLE);
