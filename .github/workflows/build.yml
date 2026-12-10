@@ -18,6 +18,7 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - run: gradle assembleRelease --no-daemon
+      - run: gradle -q :app:dependencies --configuration releaseRuntimeClasspath | grep -i geckoview | head -3 || true
       - run: cp app/build/outputs/apk/release/app-release.apk Claude-box.apk
       - uses: actions/upload-artifact@v4
         with:
