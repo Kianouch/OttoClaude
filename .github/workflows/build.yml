@@ -51,6 +51,7 @@ jobs:
           git add .
           git commit -q -m "APK ${APP_VERSION} (${GITHUB_SHA::7})"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" apk
+      # Crée (ou met à jour) la release vX.Y : c'est elle que l'appli consulte pour se mettre à jour.
       - name: Publier la release GitHub (mise à jour intégrée)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
