@@ -1,5 +1,10 @@
 # Versions
 
+## 0.7
+- Le projet et l'appli s'appellent désormais **OttoClaude** (nom affiché, dépôt, fichiers APK, identifiant interne `net.kianouch.ottoclaude`).
+- Mise à jour intégrée branchée sur le dépôt `Kianouch/OttoClaude`.
+- Rien à garder des versions « Claude-box » : désinstaller l'ancienne appli si elle est présente.
+
 ## 0.6
 - Mise à jour intégrée : au lancement (une fois par jour), l'appli regarde la dernière release GitHub et propose de l'installer.
 - Appui long sur le bouton rond : vérifier les mises à jour tout de suite.

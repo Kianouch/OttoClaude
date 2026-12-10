@@ -33,17 +33,17 @@ jobs:
       - run: gradle -q :app:dependencies --configuration releaseRuntimeClasspath | grep -i geckoview | head -3 || true
       - name: Lire le numéro de version
         run: echo "APP_VERSION=$(grep -oP "def appVersion = '\K[^']+" app/build.gradle)" >> "$GITHUB_ENV"
-      - run: cp app/build/outputs/apk/release/app-release.apk Claude-box.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk OttoClaude.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Claude-box-apk
-          path: Claude-box*.apk
+          name: OttoClaude-apk
+          path: OttoClaude*.apk
       - name: Publier l'APK sur la branche apk
         run: |
-          mv Claude-box.apk Claude-box-${APP_VERSION}.apk
-          ls -la Claude-box-${APP_VERSION}.apk
-          sha256sum Claude-box-${APP_VERSION}.apk > Claude-box.apk.sha256
-          mkdir out && split -b 90m -d Claude-box-${APP_VERSION}.apk out/Claude-box.apk.part && cp Claude-box.apk.sha256 out/
+          mv OttoClaude.apk OttoClaude-${APP_VERSION}.apk
+          ls -la OttoClaude-${APP_VERSION}.apk
+          sha256sum OttoClaude-${APP_VERSION}.apk > OttoClaude.apk.sha256
+          mkdir out && split -b 90m -d OttoClaude-${APP_VERSION}.apk out/OttoClaude.apk.part && cp OttoClaude.apk.sha256 out/
           cd out
           git init -q -b apk
           git config user.name "github-actions"
@@ -56,12 +56,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${APP_VERSION}"
-          APK="Claude-box-${APP_VERSION}.apk"
+          APK="OttoClaude-${APP_VERSION}.apk"
           awk -v v="## ${APP_VERSION}" '$0==v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
           printf '\nSHA-256 : `%s`\n' "$(sha256sum "$APK" | cut -d' ' -f1)" >> notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$TAG" "$APK" --title "Claude-box ${APP_VERSION}" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create "$TAG" "$APK" --title "OttoClaude ${APP_VERSION}" --notes-file notes.md --target "$GITHUB_SHA"
           fi

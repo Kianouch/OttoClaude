@@ -1,4 +1,4 @@
-package net.kianouch.claudebox;
+package net.kianouch.ottoclaude;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
