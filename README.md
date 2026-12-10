@@ -63,6 +63,10 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 
 ## Historique des versions
 
+### 0.14
+- **Barre d'avancement** pendant le téléchargement de la mise à jour (pourcentage et Mo), avec bouton Annuler.
+- **Avis de mise à jour automatique** : vérification en arrière-plan toutes les 3 h, même appli fermée. Une notification « OttoClaude X.Y est disponible » ouvre directement la proposition d'installation ; si l'appli est ouverte, la proposition s'affiche tout de suite. Vérification aussi à chaque retour dans l'appli (au plus 1 fois par heure).
+
 ### 0.13
 - **Journal de diagnostic** (Raccourcis > Audio) : connexions de claude.ai (dont le WebSocket du mode vocal et de la dictée, code de réponse, blocage Cloudflare), erreurs de la page, micro accordé ou refusé. Aucun contenu de conversation n'est lu.
 

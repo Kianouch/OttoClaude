@@ -12,6 +12,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -178,14 +179,25 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
 
         requestMissingPermissions();
 
-        // Mise à jour intégrée : vérification discrète une fois par jour (appui long sur le bouton vocal = tout de suite).
+        // Mise à jour intégrée : vérification au retour dans l'appli (1 h) + en arrière-plan avec notification (3 h).
+        // Appui long sur le bouton vocal = tout de suite.
         updater = new Updater(this);
-        updater.checkDaily(prefs);
+        Updater.schedule(this);
+        if (getIntent().getBooleanExtra(Updater.EXTRA_OFFER, false)) updater.check(true);
+        else updater.checkDaily(prefs);
+    }
+
+    /** Une nouvelle version vient d'être détectée en arrière-plan alors que l'appli est ouverte. */
+    void offerUpdateNow() {
+        if (updater != null) updater.check(false);
     }
 
     private void requestMissingPermissions() {
         List<String> missing = new ArrayList<>();
-        for (String p : new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION}) {
+        List<String> wanted = new ArrayList<>(List.of(Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.ACCESS_FINE_LOCATION));
+        if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS); // avis de mise à jour
+        for (String p : wanted) {
             if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
         }
         if (missing.isEmpty()) driving.start();
@@ -208,6 +220,10 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent.getBooleanExtra(Updater.EXTRA_OFFER, false)) {
+            updater.check(true);
+            return;
+        }
         String url = urlFromIntent(intent);
         if (url != null) load(url);
     }
@@ -217,6 +233,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         super.onResume();
         driving.start();
         audioSetup.apply();
+        if (updater != null) updater.checkDaily(prefs);
     }
 
     @Override

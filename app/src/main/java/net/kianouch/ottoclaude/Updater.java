@@ -2,6 +2,13 @@ package net.kianouch.ottoclaude;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
+import android.content.Context;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,6 +19,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -39,7 +50,13 @@ final class Updater {
     static final String REPO = "Kianouch/OttoClaude";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String PREF_LAST_CHECK = "last_update_check";
-    private static final long CHECK_EVERY_MS = 24L * 60 * 60 * 1000;
+    private static final long CHECK_EVERY_MS = 60L * 60 * 1000;          // au retour dans l'appli : 1 h
+    static final String EXTRA_OFFER = "net.kianouch.ottoclaude.OFFER_UPDATE";
+    static final String CHANNEL = "updates";
+    static final int NOTIF_ID = 4242;
+    private static final int JOB_ID = 4243;
+    private static final long JOB_EVERY_MS = 3L * 60 * 60 * 1000;        // en arrière-plan : 3 h
+    private static final String PREF_NOTIFIED = "update_notified_version";
 
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -49,12 +66,83 @@ final class Updater {
         this.activity = activity;
     }
 
-    /** Vérification discrète au lancement, au plus une fois par jour. */
+    /** Vérification discrète au lancement / retour dans l'appli, au plus une fois par heure. */
     void checkDaily(SharedPreferences prefs) {
         long now = System.currentTimeMillis();
         if (now - prefs.getLong(PREF_LAST_CHECK, 0) < CHECK_EVERY_MS) return;
         prefs.edit().putLong(PREF_LAST_CHECK, now).apply();
         check(false);
+    }
+
+    /** Dernière release publiée : {version, url de l'APK, notes}, ou null si rien d'exploitable. */
+    static String[] fetchLatest() throws Exception {
+        JSONObject release = new JSONObject(readText(API));
+        String tag = release.optString("tag_name");              // ex. « v0.6 »
+        String remote = tag.startsWith("v") ? tag.substring(1) : tag;
+        String apkUrl = findApk(release.optJSONArray("assets"));
+        if (apkUrl == null) return null;
+        return new String[]{remote, apkUrl, release.optString("body", "").trim()};
+    }
+
+    static String installedVersion(Context ctx) {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    // ------------------------------------------------ vérification en arrière-plan + notification
+
+    /** Programme la vérification toutes les 3 h (réseau requis), même appli fermée. */
+    static void schedule(Context ctx) {
+        JobScheduler js = ctx.getSystemService(JobScheduler.class);
+        if (js == null || js.getPendingJob(JOB_ID) != null) return;
+        js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(ctx, UpdateJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(JOB_EVERY_MS)
+                .setPersisted(true)
+                .build());
+    }
+
+    /** Appelé par UpdateJob : notifie une seule fois par nouvelle version. */
+    static void backgroundCheck(Context ctx) throws Exception {
+        String[] latest = fetchLatest();
+        if (latest == null || versionCode(latest[0]) <= versionCode(installedVersion(ctx))) return;
+        SharedPreferences prefs = ctx.getSharedPreferences("ottoclaude", Context.MODE_PRIVATE);
+        if (latest[0].equals(prefs.getString(PREF_NOTIFIED, ""))) return;
+        prefs.edit().putString(PREF_NOTIFIED, latest[0]).apply();
+        if (MainActivity.current != null) {
+            // Appli ouverte : on propose directement l'installation.
+            new Handler(Looper.getMainLooper()).post(() -> {
+                MainActivity a = MainActivity.current;
+                if (a != null) a.offerUpdateNow();
+            });
+            return;
+        }
+        Intent open = new Intent(ctx, MainActivity.class).putExtra(EXTRA_OFFER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 1, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        notify(ctx, new Notification.Builder(ctx, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("OttoClaude " + latest[0] + " est disponible")
+                .setContentText("Touche pour installer la mise à jour")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build());
+    }
+
+    static void notify(Context ctx, Notification n) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Mises à jour",
+                NotificationManager.IMPORTANCE_DEFAULT));
+        try {
+            nm.notify(NOTIF_ID, n);
+        } catch (SecurityException ignored) {
+            // notifications refusées : la vérification au retour dans l'appli prend le relais
+        }
     }
 
     /** @param manual true : appui long sur le bouton, on répond même s'il n'y a rien de neuf. */
@@ -64,14 +152,10 @@ final class Updater {
         if (manual) toast("Recherche d'une mise à jour…");
         new Thread(() -> {
             try {
-                JSONObject release = new JSONObject(readText(API));
-                String tag = release.optString("tag_name");          // ex. « v0.6 »
-                String remote = tag.startsWith("v") ? tag.substring(1) : tag;
-                String apkUrl = findApk(release.optJSONArray("assets"));
-                String local = currentVersion();
-                if (apkUrl != null && versionCode(remote) > versionCode(local)) {
-                    String notes = release.optString("body", "").trim();
-                    main.post(() -> offer(remote, local, notes, apkUrl));
+                String[] latest = fetchLatest();
+                String local = installedVersion(activity);
+                if (latest != null && versionCode(latest[0]) > versionCode(local)) {
+                    main.post(() -> offer(latest[0], local, latest[2], latest[1]));
                 } else if (manual) {
                     toast("Tu as déjà la dernière version (" + local + ")");
                 }
@@ -83,11 +167,15 @@ final class Updater {
         }).start();
     }
 
+    private AlertDialog offerDialog;
+
     private void offer(String remote, String local, String notes, String apkUrl) {
-        if (activity.isFinishing()) return;
+        if (activity.isFinishing() || (offerDialog != null && offerDialog.isShowing())) return;
+        NotificationManager nm = activity.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(NOTIF_ID);
         String msg = "Version installée : " + local + "\nNouvelle version : " + remote;
         if (!notes.isEmpty()) msg += "\n\n" + (notes.length() > 600 ? notes.substring(0, 600) + "…" : notes);
-        new AlertDialog.Builder(activity)
+        offerDialog = new AlertDialog.Builder(activity)
                 .setTitle("Mise à jour de OttoClaude")
                 .setMessage(msg)
                 .setPositiveButton("Installer", (d, w) -> startInstall(apkUrl))
@@ -103,7 +191,28 @@ final class Updater {
                     Uri.parse("package:" + activity.getPackageName())));
             return;
         }
-        toast("Téléchargement de la mise à jour…");
+        // Fenêtre avec barre d'avancement
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * activity.getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setIndeterminate(true);
+        TextView label = new TextView(activity);
+        label.setGravity(Gravity.END);
+        label.setTextSize(16);
+        label.setText("Connexion…");
+        box.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        box.addView(label);
+        final boolean[] cancelled = {false};
+        AlertDialog progress = new AlertDialog.Builder(activity)
+                .setTitle("Téléchargement de la mise à jour")
+                .setView(box)
+                .setCancelable(false)
+                .setNegativeButton("Annuler", (d, w) -> cancelled[0] = true)
+                .show();
         new Thread(() -> {
             PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
             int sessionId = -1;
@@ -122,40 +231,54 @@ final class Updater {
                         int lastPct = -1;
                         int n;
                         while ((n = in.read(buf)) > 0) {
+                            if (cancelled[0]) throw new InterruptedException("annulé");
                             out.write(buf, 0, n);
                             done += n;
-                            if (total > 0) {
-                                int pct = (int) (done * 100 / total);
-                                if (pct / 25 != lastPct / 25) {
-                                    lastPct = pct;
-                                    if (pct < 100) toast("Téléchargement : " + pct + " %");
-                                }
+                            int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                final long d = done;
+                                main.post(() -> {
+                                    if (pct >= 0) {
+                                        bar.setIndeterminate(false);
+                                        bar.setProgress(pct);
+                                        label.setText(pct + " %  ·  " + mb(d) + " / " + mb(total) + " Mo");
+                                    } else {
+                                        label.setText(mb(d) + " Mo");
+                                    }
+                                });
                             }
                         }
                         session.fsync(out);
                     }
+                    main.post(() -> {
+                        bar.setIndeterminate(true);
+                        label.setText("Installation…");
+                    });
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT
                             | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent pi = PendingIntent.getBroadcast(activity, sessionId,
                             new Intent(activity, InstallReceiver.class), flags);
                     session.commit(pi.getIntentSender());
                 }
+                main.post(progress::dismiss);
             } catch (Exception e) {
+                main.post(progress::dismiss);
                 if (sessionId != -1) {
                     try {
                         installer.abandonSession(sessionId);
                     } catch (Exception ignored) {
                     }
                 }
-                toast("La mise à jour a échoué : " + e.getMessage());
+                toast(cancelled[0] ? "Mise à jour annulée" : "La mise à jour a échoué : " + e.getMessage());
             }
         }).start();
     }
 
     // ---------------------------------------------------------------- outils
 
-    private String currentVersion() throws PackageManager.NameNotFoundException {
-        return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+    private static String mb(long bytes) {
+        return String.valueOf(Math.round(bytes / 1048576.0));
     }
 
     /** Même règle que app/build.gradle : 0.6 -> 6, 1.2 -> 102. */
