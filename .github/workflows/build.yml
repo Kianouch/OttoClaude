@@ -26,11 +26,13 @@ jobs:
           path: Claude-box.apk
       - name: Publier l'APK sur la branche apk
         run: |
-          mkdir out && cp Claude-box.apk out/
+          ls -la Claude-box.apk
+          sha256sum Claude-box.apk > Claude-box.apk.sha256
+          mkdir out && split -b 90m -d Claude-box.apk out/Claude-box.apk.part && cp Claude-box.apk.sha256 out/
           cd out
           git init -q -b apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add Claude-box.apk
+          git add .
           git commit -q -m "APK ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" apk
