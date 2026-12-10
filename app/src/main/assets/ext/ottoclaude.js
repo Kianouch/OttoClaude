@@ -4,6 +4,35 @@
   "use strict";
   const port = browser.runtime.connectNative("ottoclaude");
 
+  // --- 0. Micro « brut » ---
+  // Si la page demande un traitement audio (annulation d'écho, réduction de bruit, gain auto),
+  // le moteur ouvre le micro en mode « voix d'appel », qui ne capte rien sur certaines box.
+  // On coupe ces traitements pour qu'il ouvre une entrée micro normale (comme Waze ou Maps).
+  let rawMic = true;   // réglable dans l'appli (Raccourcis > Micro)
+  try {
+    const pageMD = window.wrappedJSObject.navigator.mediaDevices;
+    const originalGUM = pageMD.getUserMedia;
+    const patched = function (constraints) {
+      let c = {};
+      try {
+        const src = constraints && constraints.wrappedJSObject ? constraints.wrappedJSObject : constraints;
+        c = src ? JSON.parse(JSON.stringify(src)) : {};
+      } catch (e) { c = { audio: true }; }
+      if (rawMic && c.audio) {
+        const a = (typeof c.audio === "object") ? c.audio : {};
+        a.echoCancellation = false;
+        a.noiseSuppression = false;
+        a.autoGainControl = false;
+        c.audio = a;
+      }
+      port.postMessage({ type: "mic", raw: rawMic });
+      return originalGUM.call(pageMD, cloneInto(c, window));
+    };
+    exportFunction(patched, pageMD, { defineAs: "getUserMedia" });
+  } catch (e) {
+    port.postMessage({ type: "mic", error: String(e) });
+  }
+
   // --- 1. Mémoriser la conversation en cours (pour la rouvrir au prochain lancement) ---
   let lastHref = "";
   let baselineTimer = null;
@@ -69,7 +98,7 @@
     port.postMessage({ type: "reply", text: shorten(r.text), full: forSpeech(r.el, r.text) });
   }
 
-  new MutationObserver(() => {
+  const observer = new MutationObserver(() => {
     // Début de réponse : on prévient tout de suite ; fin de réponse : on attend qu'elle soit stable.
     const r = currentReply();
     if (r.streaming && !wasStreaming && baseline !== null) {
@@ -78,10 +107,15 @@
     }
     clearTimeout(checkTimer);
     checkTimer = setTimeout(checkReply, 1500);
-  }).observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ["data-is-streaming"]
   });
+  function startObserver() {
+    observer.observe(document.documentElement, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ["data-is-streaming"]
+    });
+  }
+  if (document.documentElement) startObserver();
+  else document.addEventListener("DOMContentLoaded", startObserver);
 
   // --- 3. Bouton « mode vocal » de l'appli : on clique sur celui du site ---
   function findVoiceButton() {
@@ -94,6 +128,10 @@
   }
 
   port.onMessage.addListener((msg) => {
+    if (msg && msg.type === "micmode") {
+      rawMic = !!msg.raw;
+      return;
+    }
     if (msg && msg.type === "voice") {
       const b = findVoiceButton();
       if (b) b.click();

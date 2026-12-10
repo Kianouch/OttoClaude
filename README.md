@@ -36,7 +36,7 @@ Boutons sur le bord droit, de haut en bas :
 
 | Bouton | Appui | Appui long |
 |---|---|---|
-| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, modifier la liste | — |
+| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, nom de la voiture, **Audio** (micro, sortie, test) | — |
 | 🏠 Je rentre | Claude prépare l'appart selon l'arrivée Waze | — |
 | 🔊 Haut-parleur | Lecture auto des réponses oui/non (pendant une lecture : stop) | — |
 | 🎙️ Mode vocal (orange) | Lance/arrête le mode vocal de claude.ai, musique en pause | Vérifier les mises à jour |
@@ -62,6 +62,11 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 (action `net.kianouch.ottoclaude.ANNOUNCE`, extras `text` et `ts`). Une alerte de plus de 10 min est ignorée.
 
 ## Historique des versions
+
+### 0.11
+- **Micro brut** (par défaut) : le mode vocal ouvre une entrée micro normale, comme Waze ou Maps, au lieu du mode « voix d'appel » avec annulation d'écho qui ne captait rien sur la box.
+- **Écran Audio** (Raccourcis > Audio) : mode micro brut / voix d'appel, choix du périphérique d'entrée et de sortie pour le mode « voix d'appel », liste des périphériques de la box.
+- **Test du micro** : essaie chaque micro avec trois types d'entrée et affiche lesquels captent la voix.
 
 ### 0.10
 - Plus aucune donnée personnelle dans le code : le nom de la voiture du « contexte voiture » se règle dans l'appli (Raccourcis > Nom de la voiture).

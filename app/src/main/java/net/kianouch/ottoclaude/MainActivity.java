@@ -56,7 +56,7 @@ import java.util.List;
  * - Tableau de bord : « Claude écoute / réfléchit » puis la réponse courte ; boutons du volant.
  * - Mise à jour intégrée depuis les releases GitHub (voir Updater).
  */
-public class MainActivity extends Activity implements Driving.Listener {
+public class MainActivity extends Activity implements Driving.Listener, AudioSetup.Listener {
 
     private static final String HOME_URL = "https://claude.ai/new";
     private static final String NATIVE_APP = "ottoclaude";
@@ -100,6 +100,7 @@ public class MainActivity extends Activity implements Driving.Listener {
     private Updater updater;
     private Speaker speaker;
     private Driving driving;
+    private AudioSetup audioSetup;
     private boolean ttsEnabled;
     private boolean drivingMuted;
     private boolean voiceActive;
@@ -156,6 +157,8 @@ public class MainActivity extends Activity implements Driving.Listener {
 
         speaker = new Speaker(this);
         driving = new Driving(this, this);
+        audioSetup = new AudioSetup(this, prefs, this);
+        audioSetup.apply();
         current = this;
         setupDashboard();
 
@@ -212,6 +215,7 @@ public class MainActivity extends Activity implements Driving.Listener {
     protected void onResume() {
         super.onResume();
         driving.start();
+        audioSetup.apply();
     }
 
     @Override
@@ -239,6 +243,7 @@ public class MainActivity extends Activity implements Driving.Listener {
         if (current == this) current = null;
         handler.removeCallbacksAndMessages(null);
         driving.stop();
+        audioSetup.release();
         speaker.shutdown();
         if (dashboard != null) dashboard.release();
         if (session != null) session.close();
@@ -420,6 +425,19 @@ public class MainActivity extends Activity implements Driving.Listener {
         refreshTtsIcon();
     }
 
+    @Override
+    public void onMicModeChanged(boolean raw) {
+        sendMicMode(raw);
+    }
+
+    private void sendMicMode(boolean raw) {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "micmode").put("raw", raw));
+        } catch (JSONException ignored) {
+        }
+    }
+
     // ------------------------------------------------------------------ alertes Home Assistant
 
     /** Alerte envoyée par Home Assistant : lue à voix haute (même si la lecture auto est coupée) et affichée. */
@@ -459,12 +477,15 @@ public class MainActivity extends Activity implements Driving.Listener {
         items.addAll(p);
         items.add("✏️ Modifier la liste");
         items.add("🚗 Nom de la voiture : " + carName());
+        items.add("🎛 Audio : micro, sortie, test du micro");
+        final int edit = 1 + p.size(), car = edit + 1, audio = edit + 2;
         new AlertDialog.Builder(this)
                 .setTitle("Raccourcis")
                 .setItems(items.toArray(new String[0]), (d, which) -> {
                     if (which == 0) askWithCarContext();
-                    else if (which == items.size() - 1) editCarName();
-                    else if (which == items.size() - 2) editPrompts();
+                    else if (which == edit) editPrompts();
+                    else if (which == car) editCarName();
+                    else if (which == audio) audioSetup.showDialog();
                     else ask(p.get(which - 1));
                 })
                 .show();
@@ -569,6 +590,7 @@ public class MainActivity extends Activity implements Driving.Listener {
         @Override
         public void onConnect(WebExtension.Port p) {
             port = p;
+            sendMicMode(audioSetup.rawMic());
             p.setDelegate(new WebExtension.PortDelegate() {
                 @Override
                 public void onPortMessage(Object message, WebExtension.Port from) {
@@ -595,6 +617,9 @@ public class MainActivity extends Activity implements Driving.Listener {
                 }
                 break;
             }
+            case "mic":
+                if (msg.has("error")) toast("Micro brut indisponible : " + msg.optString("error"));
+                break;
             case "state":
                 if ("thinking".equals(msg.optString("state"))) showOnDashboard("Claude réfléchit…", 60_000);
                 break;

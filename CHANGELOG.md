@@ -1,5 +1,10 @@
 # Versions
 
+## 0.11
+- **Micro brut** (par défaut) : le mode vocal ouvre une entrée micro normale, comme Waze ou Maps, au lieu du mode « voix d'appel » avec annulation d'écho qui ne captait rien sur la box.
+- **Écran Audio** (Raccourcis > Audio) : mode micro brut / voix d'appel, choix du périphérique d'entrée et de sortie pour le mode « voix d'appel », liste des périphériques de la box.
+- **Test du micro** : essaie chaque micro avec trois types d'entrée et affiche lesquels captent la voix.
+
 ## 0.10
 - Plus aucune donnée personnelle dans le code : le nom de la voiture du « contexte voiture » se règle dans l'appli (Raccourcis > Nom de la voiture).
 
