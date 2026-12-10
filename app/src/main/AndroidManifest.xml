@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Mise à jour intégrée : Android demande quand même une confirmation à chaque installation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11+ : pouvoir trouver Firefox et les navigateurs installés. -->
     <queries>
@@ -40,5 +42,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
 </manifest>
