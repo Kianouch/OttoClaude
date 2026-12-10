@@ -2,9 +2,9 @@
 
 Appli Android qui ouvre claude.ai en plein écran sur la box Ottocast P3 Pro d'une Renault Captur, avec le micro et le mode vocal.
 
-## Pourquoi ce projet
+## Objectif
 
-Le but : discuter avec Claude directement sur l'écran de la voiture. Aucune solution existante ne marchait :
+Discuter avec Claude directement sur l'écran de la voiture. Aucune solution existante ne marchait :
 
 - **L'appli Claude officielle** boucle à la connexion : la box n'est pas certifiée Play Protect par Google.
 - **Chrome** affiche bien claude.ai, mais ne propose pas d'« installer » le site comme une appli (le lanceur Ottocast ne le permet pas), et la demande de micro est bloquée.
