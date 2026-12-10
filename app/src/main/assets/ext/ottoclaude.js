@@ -67,16 +67,120 @@
       const origResume = AC.prototype.resume;
       exportFunction(function () {
         const ctx = this;
+        let t0 = 0;
         try {
-          diag("Audio : reprise demandée (geste actif : " + navigator.userActivation.isActive + ")");
+          t0 = ctx.currentTime;
+          diag("Audio : reprise demandée (" + ctx.sampleRate + " Hz, geste actif : " + navigator.userActivation.isActive + ")");
         } catch (e) { /* ignore */ }
-        setTimeout(() => { try { diag("Audio de la page : " + ctx.state); } catch (e) { /* ignore */ } }, 1000);
+        setTimeout(() => {
+          try {
+            const dt = ctx.currentTime - t0;
+            diag("Audio de la page : " + ctx.state + " (" + ctx.sampleRate + " Hz, horloge " + (dt > 0.2 ? "qui avance" : "bloquée") + ")");
+          } catch (e) { /* ignore */ }
+        }, 1000);
         return origResume.apply(this, arguments);
       }, AC.prototype, { defineAs: "resume" });
     }
   } catch (e) {
     diag("Diagnostic audio indisponible : " + e);
   }
+  // Messages d'erreur et d'avertissement de claude.ai liés à l'audio (pas le contenu des conversations).
+  try {
+    const pc = window.wrappedJSObject.console;
+    ["warn", "error"].forEach((level) => {
+      const orig = pc[level];
+      exportFunction(function () {
+        try {
+          const parts = [];
+          for (let i = 0; i < arguments.length && i < 3; i++) {
+            const a = arguments[i];
+            let t = "";
+            try {
+              t = typeof a === "string" ? a : (a && a.message) ? (a.name ? a.name + ": " : "") + a.message : JSON.stringify(a);
+            } catch (x) { t = String(a); }
+            if (t) parts.push(String(t));
+          }
+          const text = parts.join(" ").replace(/\s+/g, " ").slice(0, 300);
+          if (/audio|voice|vocal|micro|mic\b|webrtc|websocket|speech|dictat|context|track|opus|encoder|recorder|player|getusermedia|notallowed|notsupported|notreadable/i.test(text)) {
+            diag("Console " + level + " : " + text);
+          }
+        } catch (e) { /* ignore */ }
+        return orig.apply(this, arguments);
+      }, pc, { defineAs: level });
+    });
+  } catch (e) {
+    diag("Capture de la console indisponible : " + e);
+  }
+
+  // Test du son lancé depuis l'appli (Raccourcis > Audio) : horloge audio, bip, micro + Web Audio.
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function audioSelfTest() {
+    const W = window.wrappedJSObject;
+    try {
+      const MR = W.MediaRecorder;
+      diag("Test : AudioEncoder " + (typeof W.AudioEncoder !== "undefined" ? "oui" : "non")
+          + ", MediaRecorder webm/opus " + (!!MR && MR.isTypeSupported("audio/webm;codecs=opus") ? "oui" : "non")
+          + ", ogg/opus " + (!!MR && MR.isTypeSupported("audio/ogg;codecs=opus") ? "oui" : "non")
+          + ", AudioWorklet " + (typeof W.AudioWorkletNode !== "undefined" ? "oui" : "non")
+          + ", WebRTC " + (typeof W.RTCPeerConnection !== "undefined" ? "oui" : "non"));
+    } catch (e) { diag("Test : fonctions illisibles (" + e + ")"); }
+    for (const rate of [0, 16000, 24000]) {
+      let ctx = null;
+      try {
+        ctx = rate ? new AudioContext({ sampleRate: rate }) : new AudioContext();
+        await Promise.race([ctx.resume(), sleep(1500)]);
+        if (!rate) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          g.gain.value = 0.15;
+          osc.frequency.value = 660;
+          osc.connect(g).connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.4);
+        }
+        const t0 = ctx.currentTime;
+        await sleep(1000);
+        const dt = ctx.currentTime - t0;
+        diag("Test son " + (rate ? rate + " Hz" : "par défaut (" + ctx.sampleRate + " Hz)") + " : " + ctx.state
+            + ", horloge " + (dt > 0.5 ? "OK" : "BLOQUÉE") + " (" + dt.toFixed(2) + " s en 1 s)");
+      } catch (e) {
+        diag("Test son " + (rate || "par défaut") + " : erreur " + e);
+      }
+      try { if (ctx) await ctx.close(); } catch (e) { /* ignore */ }
+    }
+    // Comme le mode vocal : micro avec traitement (écho, volume auto) + Web Audio.
+    let stream = null, ctx = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !rawMic, noiseSuppression: !rawMic, autoGainControl: !rawMic } });
+      const track = stream.getAudioTracks()[0];
+      let st = {};
+      try { st = track.getSettings(); } catch (e) { /* ignore */ }
+      diag("Test micro : ouvert (« " + track.label + " », " + (st.sampleRate || "?") + " Hz, écho " + st.echoCancellation + ")");
+      ctx = new AudioContext();
+      await Promise.race([ctx.resume(), sleep(1500)]);
+      const src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 2048;
+      src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const t0 = ctx.currentTime;
+      let peak = 0;
+      for (let i = 0; i < 15; i++) {
+        await sleep(100);
+        an.getFloatTimeDomainData(buf);
+        for (let j = 0; j < buf.length; j++) peak = Math.max(peak, Math.abs(buf[j]));
+      }
+      const dt = ctx.currentTime - t0;
+      diag("Test micro + Web Audio : " + ctx.state + ", horloge " + (dt > 0.7 ? "OK" : "BLOQUÉE")
+          + " (" + dt.toFixed(2) + " s en 1,5 s), niveau max " + Math.round(peak * 100) + " %");
+    } catch (e) {
+      diag("Test micro + Web Audio : erreur " + e);
+    }
+    try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+    try { if (ctx) await ctx.close(); } catch (e) { /* ignore */ }
+    diag("Test du son de la page : terminé");
+  }
+
   ["playing", "error"].forEach((ev) => {
     document.addEventListener(ev, (e) => {
       const t = e.target;
@@ -182,6 +286,10 @@
   port.onMessage.addListener((msg) => {
     if (msg && msg.type === "micmode") {
       rawMic = !!msg.raw;
+      return;
+    }
+    if (msg && msg.type === "selftest") {
+      audioSelfTest();
       return;
     }
     if (msg && msg.type === "voice") {
