@@ -63,6 +63,9 @@ Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `comman
 
 ## Historique des versions
 
+### 0.10
+- Plus aucune donnée personnelle dans le code : le nom de la voiture du « contexte voiture » se règle dans l'appli (Raccourcis > Nom de la voiture).
+
 ### 0.9
 - **Alertes proactives de Home Assistant** : HA envoie un message à son appli compagnon sur la box, qui le transmet à OttoClaude ; il est lu à voix haute (musique baissée) et affiché au tableau de bord, même si OttoClaude est fermé.
 - Alertes de plus de 10 minutes ignorées (box éteinte entre-temps).

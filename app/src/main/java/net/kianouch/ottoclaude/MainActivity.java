@@ -66,6 +66,7 @@ public class MainActivity extends Activity implements Driving.Listener {
     private static final String PREF_LAST_URL = "last_url";
     private static final String PREF_TTS = "tts_enabled";
     private static final String PREF_PROMPTS = "quick_prompts";
+    private static final String PREF_CAR_NAME = "car_name";
     private static final float FONT_SCALE = 1.15f;
     private static final float FONT_SCALE_DRIVING = 1.4f;
     private static final long DASHBOARD_DURATION_MS = 30_000;
@@ -457,11 +458,13 @@ public class MainActivity extends Activity implements Driving.Listener {
         items.add("📍 Contexte voiture (position, autonomie, trajet)");
         items.addAll(p);
         items.add("✏️ Modifier la liste");
+        items.add("🚗 Nom de la voiture : " + carName());
         new AlertDialog.Builder(this)
                 .setTitle("Raccourcis")
                 .setItems(items.toArray(new String[0]), (d, which) -> {
                     if (which == 0) askWithCarContext();
-                    else if (which == items.size() - 1) editPrompts();
+                    else if (which == items.size() - 1) editCarName();
+                    else if (which == items.size() - 2) editPrompts();
                     else ask(p.get(which - 1));
                 })
                 .show();
@@ -484,6 +487,28 @@ public class MainActivity extends Activity implements Driving.Listener {
                 .show();
     }
 
+    /** Nom donné à la voiture dans le contexte envoyé à Claude (réglé dans l'appli, jamais dans le code). */
+    private String carName() {
+        return prefs.getString(PREF_CAR_NAME, "ma voiture");
+    }
+
+    private void editCarName() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setText(carName());
+        input.setSelectAllOnFocus(true);
+        int pad = dp(20);
+        input.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+                .setTitle("Nom de la voiture")
+                .setMessage("Utilisé dans le « contexte voiture » envoyé à Claude (ex. : ma Captur).")
+                .setView(input)
+                .setPositiveButton("Enregistrer", (d, w) ->
+                        prefs.edit().putString(PREF_CAR_NAME, input.getText().toString().trim()).apply())
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
     private void ask(String question) {
         speaker.stop();
         load(askUrl(question));
@@ -492,7 +517,7 @@ public class MainActivity extends Activity implements Driving.Listener {
     private void askWithCarContext() {
         toast("Je récupère la position…");
         new Thread(() -> {
-            String sentence = driving.contextSentence();
+            String sentence = driving.contextSentence(carName());
             handler.post(() -> ask(sentence));
         }).start();
     }

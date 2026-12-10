@@ -100,10 +100,14 @@ final class Driving implements LocationListener {
     @Override public void onProviderEnabled(String provider) { }
     @Override public void onProviderDisabled(String provider) { }
 
-    /** Phrase de contexte (à appeler hors du fil principal : l'adresse passe par le réseau). */
-    String contextSentence() {
+    /**
+     * Phrase de contexte (à appeler hors du fil principal : l'adresse passe par le réseau).
+     * @param carName nom de la voiture choisi dans l'appli (aucune donnée personnelle dans le code).
+     */
+    String contextSentence(String carName) {
         Location l = last;
-        StringBuilder sb = new StringBuilder("Contexte voiture (OttoClaude) : je suis au volant de ma Captur ma voiture");
+        StringBuilder sb = new StringBuilder("Contexte voiture (OttoClaude) : je suis au volant de ")
+                .append(carName == null || carName.trim().isEmpty() ? "ma voiture" : carName.trim());
         if (l != null) {
             String where = null;
             try {
@@ -119,7 +123,7 @@ final class Driving implements LocationListener {
             if (where != null) sb.append(")");
             if (l.hasSpeed()) sb.append(String.format(Locale.FRANCE, ", vitesse %.0f km/h", l.getSpeed() * 3.6f));
         }
-        sb.append(". Regarde dans Home Assistant les infos de la voiture (Torque, Renault) et mon trajet Waze si besoin. ");
+        sb.append(". Regarde dans Home Assistant les infos de cette voiture (autonomie, capteurs) et mon trajet Waze si besoin. ");
         sb.append("Réponds court, je conduis.");
         return sb.toString();
     }
