@@ -148,7 +148,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     // Réglages internes du moteur (sortie du son, voir GeckoPrefs).
                     .configFilePath(GeckoPrefs.write(this, prefs))
                     .build();
-            DiagLog.add("Démarrage OttoClaude " + Updater.installedVersion(this) + ", sortie du son "
+            DiagLog.add("Démarrage OttoClaude " + Updater.installedVersion(this) + ", moteur audio "
+                    + (GeckoPrefs.openSl(prefs) ? "OpenSL ES" : "AAudio") + ", sortie du son "
                     + (GeckoPrefs.outputMedia(prefs) ? "musique (expérimental)" : "d'origine (Firefox)"));
             runtime = GeckoRuntime.create(getApplicationContext(), settings);
         } else {
