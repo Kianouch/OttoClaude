@@ -36,7 +36,7 @@ Boutons sur le bord droit, de haut en bas :
 
 | Bouton | Appui | Appui long |
 |---|---|---|
-| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, nom de la voiture, **Audio** (micro, sortie, test) | — |
+| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, nom de la voiture, **Audio** (micro, sortie, test), **station Total** | — |
 | 🏠 Je rentre | Claude prépare l'appart selon l'arrivée Waze | — |
 | 🔊 Haut-parleur | Lecture auto des réponses oui/non (pendant une lecture : stop) | — |
 | 🎙️ Mode vocal (orange) | Lance/arrête le mode vocal de claude.ai, musique en pause | Vérifier les mises à jour |
@@ -61,7 +61,28 @@ data:
 Le script appelle `notify.mobile_app_kianouch_voiture` avec une commande `command_broadcast_intent`
 (action `net.kianouch.ottoclaude.ANNOUNCE`, extras `text` et `ts`). Une alerte de plus de 10 min est ignorée.
 
+### Essence basse : station Total
+
+Une automatisation Home Assistant envoie le niveau d'essence à OttoClaude (même appli compagnon, commande
+`command_broadcast_intent`) quand il passe sous 10 % ou remonte au-dessus, et à chaque départ tant qu'il est bas :
+
+- action `net.kianouch.ottoclaude.FUEL`, récepteur `net.kianouch.ottoclaude.FuelReceiver` ;
+- extras `low` (true/false), `pct`, `moving` (la voiture roule), `ts` ;
+- facultatif : `lat`, `lon`, `course`, `speed` (position de la box, si le GPS d'OttoClaude n'en a pas)
+  et `dest_lat`, `dest_lon`, `dest_name` (destination connue, pour calculer le détour).
+
+OttoClaude cherche alors la station Total la plus pratique (OpenStreetMap), calcule le détour (OSRM, sans trafic)
+par rapport à la destination qu'il connaît, l'annonce et propose « Ajouter l'arrêt » (envoi à Waze). Waze ne donne
+pas son itinéraire aux autres applis et n'accepte pas d'étape par lien : après l'arrêt, OttoClaude propose de relancer
+la destination d'origine. Aucune position ni adresse n'est écrite dans le journal de diagnostic.
+
 ## Historique des versions
+
+### 0.19
+- **Essence sous 10 % : station Total.** Quand Home Assistant signale que le réservoir passe sous 10 % (puis à chaque départ tant que c'est le cas), OttoClaude cherche les stations Total (TotalEnergies, Total Access) autour de la voiture, choisit la plus pratique et l'annonce à voix haute, avec une notification (ou une fenêtre si OttoClaude est à l'écran) et un bouton **« Ajouter l'arrêt »** qui l'envoie à Waze. Aussi à la main : Raccourcis > « Station Total la plus pratique ».
+- **Détour** : Waze ne laisse aucune appli lire l'itinéraire en cours. Le détour est donc calculé par rapport à la destination qu'OttoClaude a lui-même envoyée à Waze (lien de carte ouvert depuis claude.ai, gardé 4 h) ou que Home Assistant indique (retour à la maison). Sans destination connue : distance et temps jusqu'à la station, en préférant celles devant la voiture. Temps de trajet estimés sans trafic (OSRM), stations d'OpenStreetMap.
+- **Reprise de l'itinéraire** : Waze ne permet pas d'ajouter une étape depuis une autre appli. Après l'arrêt à la station, quand la voiture repart, OttoClaude propose de relancer la destination d'origine dans Waze (si elle est connue).
+- **Position « Toujours autoriser »** demandée une fois : sans elle, Android coupe le GPS d'OttoClaude quand Waze est à l'écran.
 
 ### 0.18
 - **Mode vocal : vraie cause trouvée et corrigée.** Le diagnostic ajouté en 0.15 remplaçait quelques fonctions de la page (reprise de l'audio, WebRTC, console) et appelait l'original d'une façon que Firefox interdit entre l'extension et la page (« Permission denied to access property "length" »). Résultat : l'audio de claude.ai ne pouvait jamais démarrer (« suspended »), le mode vocal échouait au lancement (« VoiceSession Failed to start ») puis affichait « Mode vocal déconnecté », et la dictée pouvait échouer aussi. Les fonctions d'origine sont maintenant appelées correctement.

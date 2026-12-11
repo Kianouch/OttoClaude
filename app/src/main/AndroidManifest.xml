@@ -10,6 +10,8 @@
     <!-- Mode conduite (vitesse GPS) et « contexte voiture » (position). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Alerte essence : garder la position quand Waze est à l'écran (« Toujours autoriser »). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!-- Android 11+ : pouvoir trouver Firefox et les navigateurs installés. -->
     <queries>
@@ -59,6 +61,12 @@
         <receiver android:name=".AnnounceReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="net.kianouch.ottoclaude.ANNOUNCE" />
+            </intent-filter>
+        </receiver>
+        <!-- Essence sous 10 % (Home Assistant) et bouton « Non merci » des notifications de station. -->
+        <receiver android:name=".FuelReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="net.kianouch.ottoclaude.FUEL" />
             </intent-filter>
         </receiver>
     </application>

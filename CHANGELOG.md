@@ -1,5 +1,11 @@
 # Versions
 
+## 0.19
+- **Essence sous 10 % : station Total.** Quand Home Assistant signale que le réservoir passe sous 10 % (puis à chaque départ tant que c'est le cas), OttoClaude cherche les stations Total (TotalEnergies, Total Access) autour de la voiture, choisit la plus pratique et l'annonce à voix haute, avec une notification (ou une fenêtre si OttoClaude est à l'écran) et un bouton **« Ajouter l'arrêt »** qui l'envoie à Waze. Aussi à la main : Raccourcis > « Station Total la plus pratique ».
+- **Détour** : Waze ne laisse aucune appli lire l'itinéraire en cours. Le détour est donc calculé par rapport à la destination qu'OttoClaude a lui-même envoyée à Waze (lien de carte ouvert depuis claude.ai, gardé 4 h) ou que Home Assistant indique (retour à la maison). Sans destination connue : distance et temps jusqu'à la station, en préférant celles devant la voiture. Temps de trajet estimés sans trafic (OSRM), stations d'OpenStreetMap.
+- **Reprise de l'itinéraire** : Waze ne permet pas d'ajouter une étape depuis une autre appli. Après l'arrêt à la station, quand la voiture repart, OttoClaude propose de relancer la destination d'origine dans Waze (si elle est connue).
+- **Position « Toujours autoriser »** demandée une fois : sans elle, Android coupe le GPS d'OttoClaude quand Waze est à l'écran.
+
 ## 0.18
 - **Mode vocal : vraie cause trouvée et corrigée.** Le diagnostic ajouté en 0.15 remplaçait quelques fonctions de la page (reprise de l'audio, WebRTC, console) et appelait l'original d'une façon que Firefox interdit entre l'extension et la page (« Permission denied to access property "length" »). Résultat : l'audio de claude.ai ne pouvait jamais démarrer (« suspended »), le mode vocal échouait au lancement (« VoiceSession Failed to start ») puis affichait « Mode vocal déconnecté », et la dictée pouvait échouer aussi. Les fonctions d'origine sont maintenant appelées correctement.
 - **Son : retour au comportement d'origine de Firefox** par défaut (la 0.17 changeait aussi l'entrée du micro, et la box a redémarré une fois juste après). Option expérimentale dans Raccourcis > Audio > Sortie du son : « musique », qui ne change que la sortie, pas le micro.
