@@ -107,6 +107,7 @@ final class Updater {
 
     /** Appelé par UpdateJob : notifie une seule fois par nouvelle version. */
     static void backgroundCheck(Context ctx) throws Exception {
+        if (!Features.on(ctx, Features.UPDATE_NOTICE)) return;   // coupé dans Fonctions automatiques
         String[] latest = fetchLatest();
         if (latest == null || versionCode(latest[0]) <= versionCode(installedVersion(ctx))) return;
         SharedPreferences prefs = ctx.getSharedPreferences("ottoclaude", Context.MODE_PRIVATE);

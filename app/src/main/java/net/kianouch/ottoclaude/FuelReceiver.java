@@ -45,7 +45,7 @@ public class FuelReceiver extends BroadcastReceiver {
         int pct = (int) num(x, "pct", -1);
         FuelStop.setFuel(context, low, pct);
         DiagLog.add("Essence (Home Assistant) : " + (low ? "sous 10 %" : "plus de 10 %, alerte levée"));
-        if (!low || !fresh) return;
+        if (!low || !fresh || !Features.on(context, Features.FUEL)) return;
 
         double dlat = dbl(x, "dest_lat"), dlon = dbl(x, "dest_lon");
         if (!Double.isNaN(dlat) && !Double.isNaN(dlon)) {

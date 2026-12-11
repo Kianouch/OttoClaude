@@ -27,6 +27,7 @@ public class AnnounceReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!ACTION.equals(intent.getAction())) return;
+        if (!Features.on(context, Features.HA_ALERTS)) return;   // coupé dans Fonctions automatiques
         Bundle extras = intent.getExtras();
         if (extras == null) return;
         Object rawText = extras.get("text");
