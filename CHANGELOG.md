@@ -1,5 +1,8 @@
 # Versions
 
+## 0.20
+- **Menu « Fonctions automatiques »** (Raccourcis > ⚙️) pour activer ou couper chaque fonction automatique : alertes Home Assistant lues à voix haute, alerte essence (station Total et détour), proposition de reprendre l'itinéraire après la station, mode conduite (texte et boutons agrandis), musique en pause pendant le mode vocal, liens de carte ouverts dans Waze, avis de mise à jour automatique, envoi automatique du journal sur GitHub. Tout est activé par défaut ; le réglage reste sur la box.
+
 ## 0.19
 - **Essence sous 10 % : station Total.** Quand Home Assistant signale que le réservoir passe sous 10 % (puis à chaque départ tant que c'est le cas), OttoClaude cherche les stations Total (TotalEnergies, Total Access) autour de la voiture, choisit la plus pratique et l'annonce à voix haute, avec une notification (ou une fenêtre si OttoClaude est à l'écran) et un bouton **« Ajouter l'arrêt »** qui l'envoie à Waze. Aussi à la main : Raccourcis > « Station Total la plus pratique ».
 - **Détour** : Waze ne laisse aucune appli lire l'itinéraire en cours. Le détour est donc calculé par rapport à la destination qu'OttoClaude a lui-même envoyée à Waze (lien de carte ouvert depuis claude.ai, gardé 4 h) ou que Home Assistant indique (retour à la maison). Sans destination connue : distance et temps jusqu'à la station, en préférant celles devant la voiture. Temps de trajet estimés sans trafic (OSRM), stations d'OpenStreetMap.

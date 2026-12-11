@@ -36,7 +36,7 @@ Boutons sur le bord droit, de haut en bas :
 
 | Bouton | Appui | Appui long |
 |---|---|---|
-| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, nom de la voiture, **Audio** (micro, sortie, test), **station Total** | — |
+| ⚡ Raccourcis | Questions toutes prêtes, contexte voiture, nom de la voiture, **Audio** (micro, sortie, test), **station Total**, **Fonctions automatiques** (activer / couper) | — |
 | 🏠 Je rentre | Claude prépare l'appart selon l'arrivée Waze | — |
 | 🔊 Haut-parleur | Lecture auto des réponses oui/non (pendant une lecture : stop) | — |
 | 🎙️ Mode vocal (orange) | Lance/arrête le mode vocal de claude.ai, musique en pause | Vérifier les mises à jour |
@@ -77,6 +77,9 @@ pas son itinéraire aux autres applis et n'accepte pas d'étape par lien : aprè
 la destination d'origine. Aucune position ni adresse n'est écrite dans le journal de diagnostic.
 
 ## Historique des versions
+
+### 0.20
+- **Menu « Fonctions automatiques »** (Raccourcis > ⚙️) pour activer ou couper chaque fonction automatique : alertes Home Assistant lues à voix haute, alerte essence (station Total et détour), proposition de reprendre l'itinéraire après la station, mode conduite (texte et boutons agrandis), musique en pause pendant le mode vocal, liens de carte ouverts dans Waze, avis de mise à jour automatique, envoi automatique du journal sur GitHub. Tout est activé par défaut ; le réglage reste sur la box.
 
 ### 0.19
 - **Essence sous 10 % : station Total.** Quand Home Assistant signale que le réservoir passe sous 10 % (puis à chaque départ tant que c'est le cas), OttoClaude cherche les stations Total (TotalEnergies, Total Access) autour de la voiture, choisit la plus pratique et l'annonce à voix haute, avec une notification (ou une fenêtre si OttoClaude est à l'écran) et un bouton **« Ajouter l'arrêt »** qui l'envoie à Waze. Aussi à la main : Raccourcis > « Station Total la plus pratique ».

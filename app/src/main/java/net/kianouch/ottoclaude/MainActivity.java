@@ -206,7 +206,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         updater = new Updater(this);
         Updater.schedule(this);
         if (getIntent().getBooleanExtra(Updater.EXTRA_OFFER, false)) updater.check(true);
-        else updater.checkDaily(prefs);
+        else if (Features.on(this, Features.UPDATE_NOTICE)) updater.checkDaily(prefs);
     }
 
     /** Une nouvelle version vient d'être détectée en arrière-plan alors que l'appli est ouverte. */
@@ -284,7 +284,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         visible = true;
         driving.start();
         audioSetup.apply();
-        if (updater != null) updater.checkDaily(prefs);
+        if (updater != null && Features.on(this, Features.UPDATE_NOTICE)) updater.checkDaily(prefs);
     }
 
     @Override
@@ -358,7 +358,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
 
     /** Cartes -> Waze (ou Google Maps) ; tout le reste -> Firefox, sinon le navigateur par défaut. */
     private void openExternally(Uri uri) {
-        Intent nav = MapsLinks.toNavigation(uri);
+        Intent nav = Features.on(this, Features.MAPS_TO_WAZE) ? MapsLinks.toNavigation(uri) : null;
         if (nav != null) {
             try {
                 startActivity(nav);
@@ -518,7 +518,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     /** Mode vocal de claude.ai : la musique est en pause tant qu'il est actif. */
     private void setVoiceActive(boolean on) {
         voiceActive = on;
-        speaker.holdMusic(on);
+        speaker.holdMusic(on && Features.on(this, Features.MUSIC_PAUSE));
         refreshTtsIcon();
     }
 
@@ -561,7 +561,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     private final Runnable autoUpload = () -> audioSetup.uploader().send(autoUploadReason, true, null);
 
     private void scheduleAutoUpload(String reason, long delayMs) {
-        if (!audioSetup.uploader().hasToken()) return;
+        if (!audioSetup.uploader().hasToken() || !Features.on(this, Features.LOG_UPLOAD)) return;
         autoUploadReason = reason;
         handler.removeCallbacks(autoUpload);
         handler.postDelayed(autoUpload, delayMs);
@@ -589,10 +589,12 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     @Override
     public void onDrivingChanged(boolean isDriving) {
         drivingMuted = false;
-        runtime.getSettings().setFontSizeFactor(isDriving ? FONT_SCALE_DRIVING : FONT_SCALE);
-        applyButtonSizes(isDriving);
+        if (Features.on(this, Features.DRIVING_MODE)) {
+            runtime.getSettings().setFontSizeFactor(isDriving ? FONT_SCALE_DRIVING : FONT_SCALE);
+            applyButtonSizes(isDriving);
+            toast(isDriving ? "Mode conduite : texte et boutons agrandis" : "Mode conduite terminé");
+        }
         refreshTtsIcon();
-        toast(isDriving ? "Mode conduite : texte et boutons agrandis" : "Mode conduite terminé");
         handler.removeCallbacks(autoFuelCheck);
         if (isDriving && FuelStop.isLow(this)) handler.postDelayed(autoFuelCheck, FUEL_CHECK_AFTER_START_MS);
     }
@@ -707,7 +709,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         items.add("🚗 Nom de la voiture : " + carName());
         items.add("🎛 Audio : micro, sortie, test du micro");
         items.add("⛽ Station Total la plus pratique");
-        final int edit = 1 + p.size(), car = edit + 1, audio = edit + 2, fuel = edit + 3;
+        items.add("⚙️ Fonctions automatiques (activer / couper)");
+        final int edit = 1 + p.size(), car = edit + 1, audio = edit + 2, fuel = edit + 3, features = edit + 4;
         new AlertDialog.Builder(this)
                 .setTitle("Raccourcis")
                 .setItems(items.toArray(new String[0]), (d, which) -> {
@@ -715,6 +718,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     else if (which == edit) editPrompts();
                     else if (which == car) editCarName();
                     else if (which == audio) audioSetup.showDialog();
+                    else if (which == features) showFeatures();
                     else if (which == fuel) {
                         if (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                                 != PackageManager.PERMISSION_GRANTED) askBackgroundLocation();
@@ -722,6 +726,30 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     }
                     else ask(p.get(which - 1));
                 })
+                .show();
+    }
+
+    /** Activer / couper les fonctions automatiques (alertes, essence, mode conduite…). */
+    private void showFeatures() {
+        boolean[] checked = new boolean[Features.KEYS.length];
+        for (int i = 0; i < checked.length; i++) checked[i] = Features.on(this, Features.KEYS[i]);
+        new AlertDialog.Builder(this)
+                .setTitle("Fonctions automatiques")
+                .setMultiChoiceItems(Features.LABELS, checked, (d, which, isChecked) -> {
+                    String key = Features.KEYS[which];
+                    Features.set(this, key, isChecked);
+                    DiagLog.add("Fonction " + key.replace("feat_", "") + (isChecked ? " activée" : " coupée"));
+                    if (key.equals(Features.MUSIC_PAUSE)) speaker.holdMusic(voiceActive && isChecked);
+                    if (key.equals(Features.FUEL) && !isChecked) {
+                        handler.removeCallbacks(autoFuelCheck);
+                        FuelStop.cancelNotification(this);
+                    }
+                    if (key.equals(Features.DRIVING_MODE) && !isChecked) {
+                        runtime.getSettings().setFontSizeFactor(FONT_SCALE);
+                        applyButtonSizes(false);
+                    }
+                })
+                .setPositiveButton("OK", null)
                 .show();
     }
 

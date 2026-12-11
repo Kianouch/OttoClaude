@@ -100,7 +100,7 @@ final class FuelStop {
 
     /** Une annonce automatique est permise (essence basse, pas d'annonce dans les 20 dernières minutes). */
     static boolean autoAllowed(Context ctx) {
-        if (!isLow(ctx)) return false;
+        if (!isLow(ctx) || !Features.on(ctx, Features.FUEL)) return false;
         long last = prefs(ctx).getLong(P_LAST_AUTO, 0);
         return System.currentTimeMillis() - last > AUTO_COOLDOWN_MS;
     }
@@ -629,7 +629,7 @@ final class FuelStop {
         // Reparti de la station.
         String uri = p.getString(P_RESUME_URI, null), name = p.getString(P_RESUME_NAME, "ta destination");
         clearStop(ctx);
-        if (uri == null) return null;
+        if (uri == null || !Features.on(ctx, Features.FUEL_RESUME)) return null;
         notifyResume(ctx, Uri.parse(uri), name);
         return "Je relance ton itinéraire vers " + name + " dans Waze ? Touche « Reprendre ».";
     }
