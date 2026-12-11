@@ -78,6 +78,9 @@ la destination d'origine. Aucune position ni adresse n'est écrite dans le journ
 
 ## Historique des versions
 
+### 0.21
+- **Mode vocal : moteur audio OpenSL ES par défaut.** Le journal de la 0.20 montre que l'erreur « Permission denied » a bien disparu et que la connexion vocale s'établit, mais l'horloge audio de la page reste bloquée dès que le micro est ouvert (le test du son tourne sans micro, se bloque avec). Firefox ouvre alors un flux son + micro couplé avec AAudio, qui ne démarre pas sur la box. L'appli utilise maintenant OpenSL ES, l'autre moteur audio d'Android pris en charge par Firefox. Réglable dans Raccourcis > Audio > Moteur audio (redémarrage de l'appli).
+
 ### 0.20
 - **Menu « Fonctions automatiques »** (Raccourcis > ⚙️) pour activer ou couper chaque fonction automatique : alertes Home Assistant lues à voix haute, alerte essence (station Total et détour), proposition de reprendre l'itinéraire après la station, mode conduite (texte et boutons agrandis), musique en pause pendant le mode vocal, liens de carte ouverts dans Waze, avis de mise à jour automatique, envoi automatique du journal sur GitHub. Tout est activé par défaut ; le réglage reste sur la box.
 

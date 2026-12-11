@@ -116,6 +116,7 @@ final class AudioSetup {
     void showDialog() {
         boolean media = GeckoPrefs.outputMedia(prefs);
         String[] items = {
+                "Moteur audio : " + (GeckoPrefs.openSl(prefs) ? "OpenSL ES (recommandé)" : "AAudio") + "  → changer",
                 "Sortie du son : " + (media ? "musique (expérimental)" : "d'origine (recommandé)") + "  → changer",
                 "Traitement du micro : " + (rawMic() ? "brut" : "écho + volume auto (recommandé)") + "  → changer",
                 "🔊 Tester le son de la page claude.ai",
@@ -128,16 +129,31 @@ final class AudioSetup {
                 .setTitle("Audio")
                 .setItems(items, (dlg, which) -> {
                     switch (which) {
-                        case 0: toggleAudioMode(); break;
-                        case 1: toggleMicMode(); break;
-                        case 2: listener.testPageAudio(); break;
-                        case 3: runMicTest(); break;
-                        case 4: showDevices(); break;
-                        case 5: showDiag(); break;
+                        case 0: toggleBackend(); break;
+                        case 1: toggleAudioMode(); break;
+                        case 2: toggleMicMode(); break;
+                        case 3: listener.testPageAudio(); break;
+                        case 4: runMicTest(); break;
+                        case 5: showDevices(); break;
+                        case 6: showDiag(); break;
                         default: askToken(); break;
                     }
                 })
                 .setNegativeButton("Fermer", null)
+                .show();
+    }
+
+    private void toggleBackend() {
+        boolean openSl = !GeckoPrefs.openSl(prefs);
+        prefs.edit().putString(GeckoPrefs.PREF_BACKEND, openSl ? "opensl" : "aaudio").commit();
+        new AlertDialog.Builder(activity)
+                .setTitle(openSl ? "Moteur audio : OpenSL ES" : "Moteur audio : AAudio")
+                .setMessage((openSl
+                        ? "Recommandé sur la box : avec AAudio, le son de la page se bloque dès que le micro est ouvert."
+                        : "Moteur par défaut de Firefox. Sur la box, il bloquait le mode vocal (0.20).")
+                        + "\n\nL'appli doit redémarrer pour l'appliquer.")
+                .setPositiveButton("Redémarrer", (d, w) -> listener.restartApp())
+                .setNegativeButton("Plus tard", null)
                 .show();
     }
 
