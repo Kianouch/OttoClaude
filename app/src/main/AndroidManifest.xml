@@ -69,5 +69,11 @@
                 <action android:name="net.kianouch.ottoclaude.FUEL" />
             </intent-filter>
         </receiver>
+        <!-- Itinéraire envoyé par Claude via Home Assistant : OttoClaude ouvre Waze. -->
+        <receiver android:name=".NavReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="net.kianouch.ottoclaude.NAVIGATE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -76,7 +76,19 @@ par rapport à la destination qu'il connaît, l'annonce et propose « Ajouter l'
 pas son itinéraire aux autres applis et n'accepte pas d'étape par lien : après l'arrêt, OttoClaude propose de relancer
 la destination d'origine. Aucune position ni adresse n'est écrite dans le journal de diagnostic.
 
+### Itinéraire envoyé par Claude
+
+Le script Home Assistant « Envoyer une navigation » passe la destination à OttoClaude (commande
+`command_broadcast_intent`, action `net.kianouch.ottoclaude.NAVIGATE`, récepteur
+`net.kianouch.ottoclaude.NavReceiver`, extras `q` = destination en texte, ou `lat` et `lon` + `name`).
+OttoClaude ouvre Waze en navigation s'il est à l'écran, sinon il affiche une notification « Y aller avec Waze ».
+
 ## Historique des versions
+
+### 0.22
+- **Mode vocal : plus de double voix.** Le bouton vocal de l'appli touchait toujours « Utiliser le mode vocal », même pour arrêter : la conversation vocale continuait, l'appli la croyait arrêtée, et elle relisait en plus chaque réponse avec sa propre voix (ou relançait une deuxième session). Désormais l'appli suit l'état réel du mode vocal sur la page, touche « Arrêter » quand il tourne, et ne lit jamais une réponse pendant le mode vocal.
+- **Micro coupé pendant que Claude parle** (nouveau, activé par défaut) : le micro de la box entendait la voix de Claude dans les haut-parleurs, claude.ai croyait qu'on lui parlait (« Hein ça… ») et se coupait. Le micro est maintenant mis en silence tant que la voix de Claude sort, puis rallumé aussitôt. On ne peut plus interrompre Claude à la voix ; réglable dans Raccourcis > Fonctions automatiques.
+- **Itinéraires de Claude ouverts directement dans Waze** (nouveau) : quand Claude envoie une destination par Home Assistant, l'appli compagnon ne peut pas ouvrir Waze elle-même (Android l'interdit en arrière-plan) et sa notification n'apparaît pas forcément. Home Assistant passe maintenant la destination à OttoClaude (`net.kianouch.ottoclaude.NAVIGATE`), qui ouvre Waze en navigation s'il est à l'écran, sinon affiche une notification « Y aller avec Waze ». La destination sert aussi au calcul du détour vers une station essence.
 
 ### 0.21
 - **Mode vocal : moteur audio OpenSL ES par défaut.** Le journal de la 0.20 montre que l'erreur « Permission denied » a bien disparu et que la connexion vocale s'établit, mais l'horloge audio de la page reste bloquée dès que le micro est ouvert (le test du son tourne sans micro, se bloque avec). Firefox ouvre alors un flux son + micro couplé avec AAudio, qui ne démarre pas sur la box. L'appli utilise maintenant OpenSL ES, l'autre moteur audio d'Android pris en charge par Firefox. Réglable dans Raccourcis > Audio > Moteur audio (redémarrage de l'appli).
