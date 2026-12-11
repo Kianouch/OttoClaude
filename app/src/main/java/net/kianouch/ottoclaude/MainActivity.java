@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.location.Location;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -87,6 +88,9 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
 
     private static final int REQ_ANDROID_PERMS = 1;
     private static final int REQ_FILE = 2;
+    private static final int REQ_BG_LOCATION = 3;
+    private static final String PREF_BG_LOC_ASKED = "bg_location_asked";
+    private static final long FUEL_CHECK_AFTER_START_MS = 90_000;   // le temps de lancer Waze
 
     private static final String[] FIREFOX_PACKAGES = {
             "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus"
@@ -95,6 +99,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     private static GeckoRuntime runtime;
     /** Écran en cours, pour que les alertes Home Assistant passent par lui s'il est ouvert. */
     static volatile MainActivity current;
+    /** L'écran d'OttoClaude est au premier plan (sinon c'est souvent Waze). */
+    static volatile boolean visible;
 
     private GeckoSession session;
     private GeckoView geckoView;
@@ -216,8 +222,36 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         for (String p : wanted) {
             if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
         }
-        if (missing.isEmpty()) driving.start();
-        else requestPermissions(missing.toArray(new String[0]), REQ_ANDROID_PERMS);
+        if (missing.isEmpty()) {
+            driving.start();
+            askBackgroundLocationOnce();
+        } else {
+            requestPermissions(missing.toArray(new String[0]), REQ_ANDROID_PERMS);
+        }
+    }
+
+    /**
+     * Position « toujours autorisée » : sans elle, Android coupe le GPS d'OttoClaude dès que Waze
+     * passe devant (alerte essence, suivi de l'arrêt à la station). Demandé une seule fois.
+     */
+    private void askBackgroundLocationOnce() {
+        if (prefs.getBoolean(PREF_BG_LOC_ASKED, false)) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) return;
+        prefs.edit().putBoolean(PREF_BG_LOC_ASKED, true).apply();
+        askBackgroundLocation();
+    }
+
+    private void askBackgroundLocation() {
+        new AlertDialog.Builder(this)
+                .setTitle("Position quand Waze est à l'écran")
+                .setMessage("Pour l'alerte essence (station Total, détour, reprise de l'itinéraire), "
+                        + "OttoClaude doit connaître la position même quand Waze est devant.\n\n"
+                        + "À l'écran suivant, choisis « Toujours autoriser ».")
+                .setPositiveButton("Continuer", (d, w) ->
+                        requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQ_BG_LOCATION))
+                .setNegativeButton("Plus tard", null)
+                .show();
     }
 
     private void loadPending() {
@@ -247,6 +281,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         driving.start();
         audioSetup.apply();
         if (updater != null) updater.checkDaily(prefs);
@@ -255,6 +290,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     @Override
     protected void onPause() {
         super.onPause();
+        visible = false;
         // L'appli passe en arrière-plan : on rend la musique.
         setVoiceActive(false);
     }
@@ -275,6 +311,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     @Override
     protected void onDestroy() {
         if (current == this) current = null;
+        visible = false;
         handler.removeCallbacksAndMessages(null);
         driving.stop();
         audioSetup.release();
@@ -325,6 +362,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         if (nav != null) {
             try {
                 startActivity(nav);
+                // Destination retenue pour calculer un détour (station essence) : Waze ne la donne pas.
+                if (MapsLinks.WAZE.equals(nav.getPackage())) FuelStop.rememberDestination(this, nav.getData());
                 return;
             } catch (ActivityNotFoundException ignored) {
                 // Ni Waze ni Google Maps : on retombe sur le navigateur.
@@ -554,6 +593,98 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         applyButtonSizes(isDriving);
         refreshTtsIcon();
         toast(isDriving ? "Mode conduite : texte et boutons agrandis" : "Mode conduite terminé");
+        handler.removeCallbacks(autoFuelCheck);
+        if (isDriving && FuelStop.isLow(this)) handler.postDelayed(autoFuelCheck, FUEL_CHECK_AFTER_START_MS);
+    }
+
+    @Override
+    public void onPosition(Location loc) {
+        String resume = FuelStop.onPosition(this, loc);
+        if (resume != null) {
+            speaker.speak(resume);
+            showOnDashboard("⛽ " + resume, 60_000);
+        }
+    }
+
+    // ------------------------------------------------------------------ essence basse
+
+    private final Runnable autoFuelCheck = () -> {
+        if (FuelStop.autoAllowed(this)) checkFuel(true);
+    };
+
+    private Location haPosition;   // position envoyée par Home Assistant avec l'alerte (secours)
+
+    /** Home Assistant : essence sous 10 %. On cherche si la voiture roule, sinon au prochain départ. */
+    void onFuelLow(boolean moving, Location fromHa) {
+        if (fromHa != null) haPosition = fromHa;
+        if (!(moving || driving.isDriving())) return;
+        handler.removeCallbacks(autoFuelCheck);
+        handler.postDelayed(autoFuelCheck, 5_000);
+    }
+
+    /** Cherche la station Total la plus pratique et la propose (auto : alerte, sinon Raccourcis). */
+    private void checkFuel(boolean auto) {
+        Location here = driving.lastLocation();
+        long now = System.currentTimeMillis();
+        if ((here == null || now - here.getTime() > 5 * 60_000L)
+                && haPosition != null && now - haPosition.getTime() < 10 * 60_000L) {
+            here = haPosition;   // GPS coupé en arrière-plan : position vue par Home Assistant
+        }
+        if (here == null) {
+            if (!auto) toast("Position GPS inconnue pour l'instant");
+            return;
+        }
+        if (auto) FuelStop.markAutoRun(this);
+        else toast("Je cherche la station Total la plus pratique…");
+        int pct = FuelStop.isLow(this) ? FuelStop.percent(this) : -1;
+        final Location from = here;
+        DiagLog.add("Essence : recherche de station (" + (auto ? "alerte" : "à la main") + ")");
+        new Thread(() -> {
+            FuelStop.Offer o = null;
+            String error = null;
+            try {
+                o = FuelStop.search(getApplicationContext(), from, pct);
+            } catch (Exception e) {
+                error = e.getClass().getSimpleName();
+                DiagLog.add("Essence : recherche impossible (" + error + ")");
+            }
+            final FuelStop.Offer offer = o;
+            final boolean failed = error != null;
+            handler.post(() -> {
+                if (offer != null) showFuelOffer(offer);
+                else if (!auto) toast(failed ? "Recherche impossible (réseau ?)" : "Aucune station Total à moins de 25 km");
+            });
+        }).start();
+    }
+
+    private AlertDialog fuelDialog;
+
+    private void showFuelOffer(FuelStop.Offer o) {
+        if (isFinishing()) return;
+        FuelStop.rememberOffer(this, o);
+        speaker.speak(o.speech());
+        showOnDashboard("⛽ " + o.summary(), 60_000);
+        if (!visible) {
+            FuelStop.notifyOffer(this, o);
+            return;
+        }
+        FuelStop.cancelNotification(this);
+        if (fuelDialog != null && fuelDialog.isShowing()) fuelDialog.dismiss();
+        fuelDialog = new AlertDialog.Builder(this)
+                .setTitle(o.title())
+                .setMessage(o.summary() + (o.dest == null
+                        ? "\n\nDestination Waze inconnue : pas de calcul de détour."
+                        : "\n\nTrajet vers " + o.dest.name + " (estimation sans trafic)."))
+                .setPositiveButton("Ajouter l'arrêt", (d, w) -> {
+                    speaker.stop();
+                    try {
+                        startActivity(o.wazeIntent());
+                    } catch (ActivityNotFoundException e) {
+                        toast("Waze n'est pas installé");
+                    }
+                })
+                .setNegativeButton("Non merci", (d, w) -> speaker.stop())
+                .show();
     }
 
     // ------------------------------------------------------------------ raccourcis
@@ -575,7 +706,8 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         items.add("✏️ Modifier la liste");
         items.add("🚗 Nom de la voiture : " + carName());
         items.add("🎛 Audio : micro, sortie, test du micro");
-        final int edit = 1 + p.size(), car = edit + 1, audio = edit + 2;
+        items.add("⛽ Station Total la plus pratique");
+        final int edit = 1 + p.size(), car = edit + 1, audio = edit + 2, fuel = edit + 3;
         new AlertDialog.Builder(this)
                 .setTitle("Raccourcis")
                 .setItems(items.toArray(new String[0]), (d, which) -> {
@@ -583,6 +715,11 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     else if (which == edit) editPrompts();
                     else if (which == car) editCarName();
                     else if (which == audio) audioSetup.showDialog();
+                    else if (which == fuel) {
+                        if (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                                != PackageManager.PERMISSION_GRANTED) askBackgroundLocation();
+                        checkFuel(false);
+                    }
                     else ask(p.get(which - 1));
                 })
                 .show();
@@ -930,7 +1067,10 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
         if (code != REQ_ANDROID_PERMS) return;
-        if (Arrays.asList(perms).contains(Manifest.permission.ACCESS_FINE_LOCATION)) driving.start();
+        if (Arrays.asList(perms).contains(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            driving.start();
+            if (pendingAndroidPerms == null) askBackgroundLocationOnce();
+        }
         if (pendingAndroidPerms == null) return;
         boolean ok = results.length > 0;
         for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;

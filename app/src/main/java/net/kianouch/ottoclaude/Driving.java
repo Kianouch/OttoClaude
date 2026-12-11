@@ -23,6 +23,10 @@ final class Driving implements LocationListener {
 
     interface Listener {
         void onDrivingChanged(boolean driving);
+
+        /** Chaque position GPS (suivi de l'arrêt à la station essence). */
+        default void onPosition(Location loc) {
+        }
     }
 
     private static final float MOVING_MS = 15f / 3.6f;
@@ -70,6 +74,11 @@ final class Driving implements LocationListener {
         return driving;
     }
 
+    /** Dernière position connue (GPS de préférence), ou null. */
+    Location lastLocation() {
+        return last;
+    }
+
     @Override
     public void onLocationChanged(Location loc) {
         if (last == null || LocationManager.GPS_PROVIDER.equals(loc.getProvider())
@@ -77,6 +86,7 @@ final class Driving implements LocationListener {
             last = loc;
         }
         if (!LocationManager.GPS_PROVIDER.equals(loc.getProvider())) return;
+        listener.onPosition(loc);
         long now = System.currentTimeMillis();
         float speed = loc.hasSpeed() ? loc.getSpeed() : 0f;
         if (speed >= MOVING_MS) {
