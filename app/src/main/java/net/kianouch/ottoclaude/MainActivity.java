@@ -284,6 +284,12 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         super.onResume();
         visible = true;
         driving.start();
+        if (port != null) {
+            try {
+                port.postMessage(new JSONObject().put("type", "voicequery"));
+            } catch (JSONException ignored) {
+            }
+        }
         audioSetup.apply();
         if (updater != null && Features.on(this, Features.UPDATE_NOTICE)) updater.checkDaily(prefs);
     }
@@ -479,15 +485,13 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
             toast("Claude n'est pas encore chargé");
             return;
         }
-        DiagLog.add("Bouton mode vocal : " + (voiceActive ? "arrêt" : "démarrage"));
-        if (!voiceActive) scheduleAutoUpload("Mode vocal lancé", 35_000);
+        // La page décide : « Arrêter » si le mode vocal tourne déjà, sinon « Utiliser le mode vocal ».
+        DiagLog.add("Bouton mode vocal touché (l'appli le croyait " + (voiceActive ? "actif" : "arrêté") + ")");
         speaker.stop();
         try {
             port.postMessage(new JSONObject().put("type", "voice"));
         } catch (JSONException ignored) {
         }
-        setVoiceActive(!voiceActive);
-        if (voiceActive) showOnDashboard("Claude écoute…", 15_000);
     }
 
     /**
@@ -566,6 +570,16 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         autoUploadReason = reason;
         handler.removeCallbacks(autoUpload);
         handler.postDelayed(autoUpload, delayMs);
+    }
+
+    /** Micro coupé pendant que Claude parle (contre l'écho des haut-parleurs de la voiture). */
+    private void sendHalfDuplex() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "halfduplex")
+                    .put("on", Features.on(this, Features.HALF_DUPLEX)));
+        } catch (JSONException ignored) {
+        }
     }
 
     private void sendMicMode(boolean raw) {
@@ -741,6 +755,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                     Features.set(this, key, isChecked);
                     DiagLog.add("Fonction " + key.replace("feat_", "") + (isChecked ? " activée" : " coupée"));
                     if (key.equals(Features.MUSIC_PAUSE)) speaker.holdMusic(voiceActive && isChecked);
+                    if (key.equals(Features.HALF_DUPLEX)) sendHalfDuplex();
                     if (key.equals(Features.FUEL) && !isChecked) {
                         handler.removeCallbacks(autoFuelCheck);
                         FuelStop.cancelNotification(this);
@@ -821,6 +836,11 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
     }
 
     /** Publie un texte comme « titre en cours » ; la box le relaie au combiné de la voiture. */
+    /** Itinéraire de Claude (Home Assistant) lancé dans Waze. */
+    void showNavigationStarted(String name) {
+        showOnDashboard("🧭 " + (name == null ? "Navigation lancée dans Waze" : name), 20_000);
+    }
+
     private void showOnDashboard(String text, long durationMs) {
         if (text == null || text.isEmpty()) return;
         dashboard.setMetadata(new MediaMetadata.Builder()
@@ -854,6 +874,7 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
         public void onConnect(WebExtension.Port p) {
             port = p;
             sendMicMode(audioSetup.rawMic());
+            sendHalfDuplex();
             p.setDelegate(new WebExtension.PortDelegate() {
                 @Override
                 public void onPortMessage(Object message, WebExtension.Port from) {
@@ -906,7 +927,28 @@ public class MainActivity extends Activity implements Driving.Listener, AudioSet
                 showOnDashboard(msg.optString("text"), DASHBOARD_DURATION_MS);
                 if (shouldSpeak()) speaker.speak(msg.optString("full", msg.optString("text")));
                 break;
+            case "voicestate": {
+                // État réel du mode vocal sur la page (il peut changer sans notre bouton).
+                boolean active = msg.optBoolean("active");
+                if (active != voiceActive) {
+                    DiagLog.add("Mode vocal de la page : " + (active ? "actif" : "arrêté"));
+                    setVoiceActive(active);
+                    if (!active) hideDashboard();
+                }
+                if (active) speaker.stop();
+                break;
+            }
             case "voice":
+                if (msg.optBoolean("found")) {
+                    boolean starting = !msg.optBoolean("stopping");
+                    setVoiceActive(starting);
+                    if (starting) {
+                        scheduleAutoUpload("Mode vocal lancé", 35_000);
+                        showOnDashboard("Claude écoute…", 15_000);
+                    } else {
+                        hideDashboard();
+                    }
+                }
                 if (msg.has("x") && msg.has("y")) {
                     double dpr = msg.optDouble("dpr", 1);
                     tapPage((float) (msg.optDouble("x") * dpr), (float) (msg.optDouble("y") * dpr));

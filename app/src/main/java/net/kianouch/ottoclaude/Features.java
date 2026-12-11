@@ -16,10 +16,13 @@ final class Features {
     static final String MAPS_TO_WAZE = "feat_maps_to_waze";
     static final String UPDATE_NOTICE = "feat_update_notice";
     static final String LOG_UPLOAD = "feat_log_upload";
+    static final String HALF_DUPLEX = "feat_half_duplex";
+    static final String NAV_FROM_HA = "feat_nav_from_ha";
 
     /** Clés et libellés, dans l'ordre du menu. */
     static final String[] KEYS = {
-            HA_ALERTS, FUEL, FUEL_RESUME, DRIVING_MODE, MUSIC_PAUSE, MAPS_TO_WAZE, UPDATE_NOTICE, LOG_UPLOAD
+            HA_ALERTS, FUEL, FUEL_RESUME, DRIVING_MODE, MUSIC_PAUSE, HALF_DUPLEX, MAPS_TO_WAZE, NAV_FROM_HA,
+            UPDATE_NOTICE, LOG_UPLOAD
     };
     static final String[] LABELS = {
             "🔔 Alertes Home Assistant lues à voix haute",
@@ -27,7 +30,9 @@ final class Features {
             "🧭 Proposer de reprendre l'itinéraire après la station",
             "🚗 Mode conduite (texte et boutons agrandis)",
             "⏸ Musique en pause pendant le mode vocal",
+            "🎙 Micro coupé pendant que Claude parle (évite l'écho)",
             "🗺 Liens de carte ouverts dans Waze",
+            "🧭 Itinéraires envoyés par Claude ouverts dans Waze",
             "⬆️ Avis de mise à jour automatique",
             "📤 Envoi automatique du journal sur GitHub"
     };

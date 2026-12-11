@@ -9,11 +9,41 @@
   // le moteur ouvre le micro en mode « voix d'appel », qui ne capte rien sur certaines box.
   // On coupe ces traitements pour qu'il ouvre une entrée micro normale (comme Waze ou Maps).
   let rawMic = false;  // désactivé par défaut ; réglable dans l'appli (Raccourcis > Audio)
+
+  // --- 0 ter. Micro coupé pendant que Claude parle (« chacun son tour ») ---
+  // Dans la voiture, le micro de la box entend la voix de Claude dans les haut-parleurs :
+  // claude.ai croit qu'on lui parle, se coupe et répond à sa propre voix.
+  // Tant que la page joue du son, on coupe les pistes micro (elles envoient du silence),
+  // puis on les rallume juste après. Réglable dans l'appli (Fonctions automatiques).
+  let halfDuplex = true;
+  const micTracks = new Set();
+  function keepTracks(promise) {
+    try {
+      promise.then(exportFunction(function (stream) {
+        try {
+          const tracks = stream.getAudioTracks();
+          for (let i = 0; i < tracks.length; i++) micTracks.add(tracks[i]);
+        } catch (e) { /* ignore */ }
+      }, window));
+    } catch (e) { /* ignore */ }
+    return promise;
+  }
+  let micMuted = false;
+  function setMicMuted(muted) {
+    if (muted === micMuted) return;
+    micMuted = muted;
+    micTracks.forEach((t) => {
+      try {
+        if (t.readyState === "ended") micTracks.delete(t);
+        else t.enabled = !muted;
+      } catch (e) { micTracks.delete(t); }
+    });
+  }
   try {
     const pageMD = window.wrappedJSObject.navigator.mediaDevices;
     const originalGUM = pageMD.getUserMedia;
     const patched = function (constraints) {
-      if (!rawMic) return originalGUM.call(pageMD, constraints);
+      if (!rawMic) return keepTracks(originalGUM.call(pageMD, constraints));
       let c = {};
       try {
         const src = constraints && constraints.wrappedJSObject ? constraints.wrappedJSObject : constraints;
@@ -27,7 +57,7 @@
         c.audio = a;
       }
       port.postMessage({ type: "mic", raw: rawMic });
-      return originalGUM.call(pageMD, cloneInto(c, window));
+      return keepTracks(originalGUM.call(pageMD, cloneInto(c, window)));
     };
     exportFunction(patched, pageMD, { defineAs: "getUserMedia" });
   } catch (e) {
@@ -89,6 +119,39 @@
   } catch (e) {
     diag("Diagnostic audio indisponible : " + e);
   }
+  // Son joué par la page (voix de Claude) : on note jusqu'à quand il dure, contexte par contexte.
+  const playing = new Map();   // AudioContext (vue de l'extension) -> fin prévue (horloge du contexte)
+  try {
+    const ABS = window.wrappedJSObject.AudioBufferSourceNode;
+    if (ABS) {
+      const origStart = ABS.prototype.start;
+      exportFunction(function (when) {
+        try {
+          const ctx = this.context;
+          const dur = this.buffer ? this.buffer.duration : 0;
+          const begin = Math.max(Number(when) || 0, ctx.currentTime);
+          if (dur > 0 && dur < 120) {
+            const end = begin + dur;
+            if (!playing.has(ctx) || playing.get(ctx) < end) playing.set(ctx, end);
+          }
+        } catch (e) { /* ignore */ }
+        return Reflect.apply(origStart, this, arguments);
+      }, ABS.prototype, { defineAs: "start" });
+    }
+  } catch (e) {
+    diag("Suivi de la voix de Claude indisponible : " + e);
+  }
+  function pageIsSpeaking() {
+    let speaking = false;
+    playing.forEach((end, ctx) => {
+      try {
+        if (ctx.state === "closed") { playing.delete(ctx); return; }
+        if (ctx.currentTime < end + 0.35) speaking = true;
+      } catch (e) { playing.delete(ctx); }
+    });
+    return speaking;
+  }
+
   // Messages d'erreur et d'avertissement de claude.ai liés à l'audio (pas le contenu des conversations).
   try {
     const pc = window.wrappedJSObject.console;
@@ -256,6 +319,7 @@
     wasStreaming = false;
     if (!r.text || r.text === lastSent || r.text === baseline) return;
     lastSent = r.text;
+    if (voiceOn) return;   // mode vocal : claude.ai lit déjà sa réponse (sinon double voix)
     port.postMessage({ type: "reply", text: shorten(r.text), full: forSpeech(r.el, r.text) });
   }
 
@@ -288,9 +352,69 @@
         || buttons.find((b) => loose.test(label(b)) && !/dict/i.test(label(b)));
   }
 
+  // Mode vocal en cours : la barre du bas affiche un bouton « Arrêter » (texte, pas seulement une icône).
+  function findVoiceStopButton() {
+    const buttons = Array.from(document.querySelectorAll("button"));
+    return buttons.find((b) => {
+      const text = (b.textContent || "").replace(/[•.…\s]+/g, " ").trim();
+      const label = b.getAttribute("aria-label") || "";
+      if (/(end|stop|exit|quit|leave).*voice|(arrêter|quitter|terminer|fermer).*(vocal|voix)/i.test(label)) return true;
+      return /^(arrêter|stop|end|terminer)$/i.test(text) && b.offsetParent !== null;
+    }) || null;
+  }
+
+  let voiceOn = false;
+  let voiceSeen = 0;      // lectures consécutives qui contredisent l'état connu
+  setInterval(() => {
+    let now = false;
+    try { now = !!findVoiceStopButton(); } catch (e) { /* ignore */ }
+    if (now !== voiceOn) {
+      voiceSeen++;
+      if (voiceSeen >= 2) {
+        voiceOn = now;
+        voiceSeen = 0;
+        port.postMessage({ type: "voicestate", active: voiceOn });
+        if (!voiceOn) setMicMuted(false);
+      }
+    } else {
+      voiceSeen = 0;
+    }
+  }, 600);
+  // Chacun son tour : micro coupé tant que la voix de Claude sort des haut-parleurs.
+  setInterval(() => setMicMuted(halfDuplex && voiceOn && pageIsSpeaking()), 120);
+
+  function tapInfo(b, out, what) {
+    const r = b.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const scale = vv ? vv.scale : 1;
+    const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+    const x = (r.left + r.width / 2 - ox) * scale, y = (r.top + r.height / 2 - oy) * scale;
+    const visible = r.width > 0 && r.height > 0 && x >= 0 && y >= 0
+        && x <= (vv ? vv.width * scale : innerWidth) && y <= (vv ? vv.height * scale : innerHeight);
+    const name = b.getAttribute("aria-label") || (b.textContent || "").trim();
+    if (visible) {
+      out.x = x;
+      out.y = y;
+      out.dpr = window.devicePixelRatio || 1;
+      diag(what + " : bouton du site touché (« " + name + " »)");
+    } else {
+      b.click();
+      diag(what + " : bouton du site cliqué hors écran (« " + name + " »)");
+    }
+  }
+
   port.onMessage.addListener((msg) => {
     if (msg && msg.type === "micmode") {
       rawMic = !!msg.raw;
+      return;
+    }
+    if (msg && msg.type === "voicequery") {
+      port.postMessage({ type: "voicestate", active: voiceOn });
+      return;
+    }
+    if (msg && msg.type === "halfduplex") {
+      halfDuplex = !!msg.on;
+      if (!halfDuplex) setMicMuted(false);
       return;
     }
     if (msg && msg.type === "selftest") {
@@ -301,26 +425,13 @@
       // Un clic simulé (b.click()) ne compte pas comme un geste de l'utilisateur : Firefox refuse
       // alors de démarrer l'audio de la page (« suspended »). On envoie donc la position du bouton
       // à l'appli, qui simule un vrai toucher sur l'écran. Repli sur le clic si la position est inconnue.
-      const b = findVoiceButton();
-      const out = { type: "voice", found: !!b };
-      if (b) {
-        const r = b.getBoundingClientRect();
-        const vv = window.visualViewport;
-        const scale = vv ? vv.scale : 1;
-        const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
-        const x = (r.left + r.width / 2 - ox) * scale, y = (r.top + r.height / 2 - oy) * scale;
-        const visible = r.width > 0 && r.height > 0 && x >= 0 && y >= 0
-            && x <= (vv ? vv.width * scale : innerWidth) && y <= (vv ? vv.height * scale : innerHeight);
-        if (visible) {
-          out.x = x;
-          out.y = y;
-          out.dpr = window.devicePixelRatio || 1;
-          diag("Bouton du site touché : « " + b.getAttribute("aria-label") + " »");
-        } else {
-          b.click();
-          diag("Bouton du site cliqué (hors écran) : « " + b.getAttribute("aria-label") + " »");
-        }
-      }
+      // Si le mode vocal tourne déjà, on touche « Arrêter » (et pas « Utiliser le mode vocal »,
+      // qui lançait une deuxième conversation vocale : double voix).
+      const stop = findVoiceStopButton();
+      const b = stop || findVoiceButton();
+      const out = { type: "voice", found: !!b, stopping: !!stop };
+      if (b) tapInfo(b, out, stop ? "Arrêt du mode vocal" : "Démarrage du mode vocal");
+      if (stop) setMicMuted(false);
       port.postMessage(out);
     }
   });
