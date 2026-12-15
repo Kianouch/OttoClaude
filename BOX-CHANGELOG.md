@@ -61,12 +61,30 @@ Ces éléments font fonctionner la barre du bas, la liaison avec la voiture ou l
 - Application Claude officielle : la connexion est refusée côté serveur sur ce matériel non certifié par Google. Pas de solution, on utilise OttoClaude.
 
 ### Applications
-- OttoClaude 0.22 réinstallée depuis la release GitHub.
-- Genepi-Ops 1.9 : installation en cours.
+- OttoClaude 0.22 réinstallée depuis la release GitHub. Lancée une fois : pas de plantage. Aucune autorisation accordée et aucune connexion faite à la place du propriétaire.
+- Génépi Ops 1.9 installée depuis la release GitHub, avec les mêmes précautions.
+- L'écran partagé a été re-testé après ces installations : il marche toujours.
 
 ### Bluetooth
-- Constat : l'application Home Assistant cherche des appareils Bluetooth toutes les 8 secondes, ce qui occupe environ 15 % du processeur en permanence.
-- En cours : retrait à Home Assistant du seul droit de recherche Bluetooth. Torque, le boîtier OBD2 et le téléphone ne sont pas concernés.
+- Constat : l'application Home Assistant cherchait des appareils Bluetooth toutes les 8 secondes (mode le plus gourmand, sans filtre). Cela fait environ 900 recherches en 2 heures, et le service Bluetooth occupait environ 14 % du processeur en permanence.
+- Correctif : retrait à Home Assistant du seul droit « appareils à proximité / recherche Bluetooth » (`pm revoke … BLUETOOTH_SCAN`). Son droit de connexion Bluetooth est conservé.
+- Résultat : le service Bluetooth passe à environ 0,2 % du processeur. Le Bluetooth reste allumé, les appareils appairés sont inchangés et Home Assistant tourne normalement. Torque, le boîtier OBD2 et le téléphone ne sont pas concernés.
+- Pour annuler : `pm grant io.homeassistant.companion.android android.permission.BLUETOOTH_SCAN`.
+
+### Accueil du lanceur (projekt.auto)
+- Le lanceur n'autorise pas la sauvegarde de ses réglages. Des captures ont donc été faites avant les changements.
+- Tuile « Enregistreur numérique » (le boîtier n'a pas de caméra) renommée « Caméras ». Elle ouvre Home Assistant.
+- Tuiles personnelles ajoutées : Génépi Ops, Belib' (recharge) et Musique locale (Musicolet).
+- Déjà en place, donc pas modifiés : Radio ouvre Podcast Addict, Films ouvre VLC, Store ouvre le Play Store.
+- Ordre des tuiles et bouton Assistant vocal : laissés tels quels pour l'instant.
+
+### Sauvegarde automatique
+- Un script sur le serveur de la maison sauvegarde chaque semaine la configuration du boîtier, quand celui-ci est joignable : réglages, propriétés, liste et état des applications, autorisations des applications importantes, et toutes les applications installées. Les 5 dernières sauvegardes sont gardées.
+- La sauvegarde ne fait que lire : rien n'est écrit sur le boîtier.
+- Un script de restauration remet les réglages ci-dessus après une remise à zéro. Il demande une confirmation avant d'agir.
+
+### Écran de démarrage (étude, rien changé)
+- L'animation de démarrage est dans une partie du système en lecture seule. La remplacer demanderait de rooter ou de reflasher le boîtier, avec un risque qu'il ne démarre plus. Ce n'est donc pas fait.
 
 ### Résultat mesuré
 Mémoire utilisée 10 minutes après un démarrage : 2,74 Go (contre 2,9 Go avant). Avec les applications ouvertes, environ 4,4 Go disponibles, alors que la mémoire était presque pleine avant le nettoyage.
